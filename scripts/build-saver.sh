@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the screen saver into .build/Pond.saver. The Swift package manager cannot make such a bundle, so this calls the
 # compiler for the files that the app and the screen saver share. macOS runs screen savers as arm64e.
+# It is linked as a bundle, because Homebrew changes the name inside a library and so breaks the signature around it.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -11,7 +12,7 @@ mkdir -p "$out" "$bundle/Contents/MacOS"
 pids=""
 for arch in arm64 arm64e; do
   swiftc -O -wmo -swift-version 6 -default-isolation MainActor -target "$arch-apple-macosx15.0" -module-name PondSaver \
-    -emit-library -o "$out/Pond-$arch" Sources/Pond/Shared/*.swift Sources/PondSaver/*.swift &
+    -emit-library -Xlinker -bundle -o "$out/Pond-$arch" Sources/Pond/Shared/*.swift Sources/PondSaver/*.swift &
   pids="$pids $!"
 done
 for pid in $pids; do wait "$pid"; done
