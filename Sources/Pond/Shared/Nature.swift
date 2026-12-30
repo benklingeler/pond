@@ -59,27 +59,31 @@ struct Nature {
         grow(at: leftEdge + 7, spread: 4, count: 3, tallest: 22, &random)
         for i in 0..<width / 18 {
             let center = [0.18, 0.55, 0.82][i % 3] * Double(width)
-            plants.append(Plant(
-                x: Int(center + random.spread(Double(width) * 0.06)), height: Int(depth * .random(in: 0.12...0.47, using: &random)),
-                color: [rgb(0x21342C), rgb(0x263C31), rgb(0x1D2E29)].randomElement(using: &random)!))
+            plants.append(
+                Plant(
+                    x: Int(center + random.spread(Double(width) * 0.06)), height: Int(depth * .random(in: 0.12...0.47, using: &random)),
+                    color: [rgb(0x21342C), rgb(0x263C31), rgb(0x1D2E29)].randomElement(using: &random)!))
         }
         for _ in 0..<max(2, width / 170) {
-            fish.append(Fish(
-                x: .random(in: Double(leftEdge)...Double(width), using: &random), y: waterLevel + depth * .random(in: 0.36...0.66, using: &random),
-                speed: .random(in: 1.5...3.5, using: &random), facesRight: .random(using: &random)))
+            fish.append(
+                Fish(
+                    x: .random(in: Double(leftEdge)...Double(width), using: &random), y: waterLevel + depth * .random(in: 0.36...0.66, using: &random),
+                    speed: .random(in: 1.5...3.5, using: &random), facesRight: .random(using: &random)))
         }
     }
 
     private mutating func grow(at center: Int, spread: Double, count: Int, tallest: Int, _ random: inout SeededRandom) {
         for _ in 0..<count * 2 {
-            stems.append(Stem(
-                x: center + Int(random.spread(spread)), height: .random(in: tallest / 3...tallest * 4 / 5, using: &random),
-                lean: .random(in: -9...9, using: &random), color: [rgb(0x25302A), rgb(0x2A372D), rgb(0x222B26)].randomElement(using: &random)!, hasHead: false))
+            stems.append(
+                Stem(
+                    x: center + Int(random.spread(spread)), height: .random(in: tallest / 3...tallest * 4 / 5, using: &random),
+                    lean: .random(in: -9...9, using: &random), color: [rgb(0x25302A), rgb(0x2A372D), rgb(0x222B26)].randomElement(using: &random)!, hasHead: false))
         }
         for _ in 0..<count {
-            stems.append(Stem(
-                x: center + Int(random.spread(spread * 0.8)), height: .random(in: tallest * 3 / 5...tallest, using: &random),
-                lean: .random(in: -4...4, using: &random), color: rgb(0x334035), hasHead: true))
+            stems.append(
+                Stem(
+                    x: center + Int(random.spread(spread * 0.8)), height: .random(in: tallest * 3 / 5...tallest, using: &random),
+                    lean: .random(in: -4...4, using: &random), color: rgb(0x334035), hasHead: true))
         }
     }
 

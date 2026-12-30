@@ -56,9 +56,10 @@ extension InfoPanel {
         if settings.shows(.meeting), let meeting {
             let minutes = Int((meeting.timeIntervalSince(now) / 60).rounded(.up))
             let start = (isHalfDay ? halfDayMeetingFormat : timeFormat).string(from: meeting).uppercased()
-            entries.append(Entry(
-                icon: .clock, color: tones.icon(Palette.violet), text: minutes > 15 ? start : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
-                textColor: minutes > 15 ? tones.text : tones.icon(Palette.amber)))
+            entries.append(
+                Entry(
+                    icon: .clock, color: tones.icon(Palette.violet), text: minutes > 15 ? start : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
+                    textColor: minutes > 15 ? tones.text : tones.icon(Palette.amber)))
         }
         if settings.shows(.battery), let battery { entries.append(entry(battery, isSaving: settings.isSaving, tones)) }
         let clock = settings.shows(.clock) ? (isHalfDay ? halfDayFormat : timeFormat).string(from: now) : ""

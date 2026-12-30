@@ -86,12 +86,15 @@ enum OpenMeteo {
 
     static func current(in town: Town) async throws -> Weather {
         let position = [("latitude", town.latitude), ("longitude", town.longitude)].map { URLQueryItem(name: $0, value: String(format: "%.2f", $1)) }
-        let current = try await get(Forecast.self, "https://api.open-meteo.com/v1/forecast", position + [URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day")]).current
+        let current = try await get(
+            Forecast.self, "https://api.open-meteo.com/v1/forecast", position + [URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day")]
+        ).current
         return Weather(temperature: current.temperature_2m, code: current.weather_code, isDay: current.is_day == 1)
     }
 
     static func find(_ name: String) async throws -> Town? {
-        try await get(Search.self, "https://geocoding-api.open-meteo.com/v1/search", [URLQueryItem(name: "name", value: name), URLQueryItem(name: "count", value: "1")]).results?.first
+        try await get(Search.self, "https://geocoding-api.open-meteo.com/v1/search", [URLQueryItem(name: "name", value: name), URLQueryItem(name: "count", value: "1")])
+            .results?.first
     }
 
     private static func get<T: Decodable & Sendable>(_ type: T.Type, _ address: String, _ query: [URLQueryItem]) async throws -> T {

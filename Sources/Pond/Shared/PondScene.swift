@@ -177,39 +177,43 @@ final class PondScene {
 
     private func releaseInsects(x: Double, y: Double) {
         let isBright = tones.isLight
-        add((0..<4).map { _ in
-            Particle(
-                kind: .insect, x: x + .random(in: -8...8), y: y - .random(in: 0...12), vx: .random(in: -10...10), vy: .random(in: -9 ... -3),
-                life: .random(in: 6...11), color: isBright ? tones.insect : Palette.amber, width: isBright ? 2 : 1, blinks: !isBright)
-        })
+        add(
+            (0..<4).map { _ in
+                Particle(
+                    kind: .insect, x: x + .random(in: -8...8), y: y - .random(in: 0...12), vx: .random(in: -10...10), vy: .random(in: -9 ... -3),
+                    life: .random(in: 6...11), color: isBright ? tones.insect : Palette.amber, width: isBright ? 2 : 1, blinks: !isBright)
+            })
     }
 
     private func shootStar() {
         let x = Double.random(in: leftEdge + 20...Double(width) * 0.7), y = Double.random(in: 6...max(8, horizon * 0.4))
-        add((0..<9).map { i in
-            Particle(
-                kind: .streak, x: x - Double(i) * 3, y: y - Double(i), vx: 120, vy: 40, life: 1.1, color: mix(rgb(0xC9C9CC), tones.sky, Double(i) / 9),
-                width: 3)
-        })
+        add(
+            (0..<9).map { i in
+                Particle(
+                    kind: .streak, x: x - Double(i) * 3, y: y - Double(i), vx: 120, vy: 40, life: 1.1, color: mix(rgb(0xC9C9CC), tones.sky, Double(i) / 9),
+                    width: 3)
+            })
     }
 
     private func shower(from cloud: (x: Double, y: Double, width: Double)) {
         let isCold = sky.falling == .snow
-        add((0..<24).map { _ in
-            Particle(
-                kind: .drop, x: cloud.x + .random(in: -0.45...0.45) * cloud.width, y: cloud.y + 3 + .random(in: 0...26), vx: 0, vy: isCold ? 4 : 30,
-                life: 5, color: isCold ? tones.snow.near : tones.rain.near, height: isCold ? 1 : 3)
-        })
+        add(
+            (0..<24).map { _ in
+                Particle(
+                    kind: .drop, x: cloud.x + .random(in: -0.45...0.45) * cloud.width, y: cloud.y + 3 + .random(in: 0...26), vx: 0, vy: isCold ? 4 : 30,
+                    life: 5, color: isCold ? tones.snow.near : tones.rain.near, height: isCold ? 1 : 3)
+            })
     }
 
     private func blowWind(x: Double, y: Double) {
         let side = x < Double(width) / 2 ? 1.0 : -1.0
         sky.blow(side * 34)
-        add((0..<5).map { i in
-            Particle(
-                kind: .streak, x: x + .random(in: -20...20), y: y + Double(i - 2) * 5, vx: side * .random(in: 50...80), vy: 0, life: .random(in: 0.5...1.1),
-                color: tones.cloud, width: .random(in: 8...18))
-        })
+        add(
+            (0..<5).map { i in
+                Particle(
+                    kind: .streak, x: x + .random(in: -20...20), y: y + Double(i - 2) * 5, vx: side * .random(in: 50...80), vy: 0, life: .random(in: 0.5...1.1),
+                    color: tones.cloud, width: .random(in: 8...18))
+            })
     }
 
     private func splash(x: Double, y: Double, count: Int) { add(Particle.splash(x: x, y: y, count: count, color: tones.crest)) }

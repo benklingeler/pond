@@ -34,9 +34,11 @@ struct Snapshot {
         let origin = InfoPanel.origin(scene: scene, inset: inset)
 
         let width = scene.width * pixel, height = scene.height * pixel
-        guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue), let pond = scene.render().image(), let text = info.image() else { return }
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue), let pond = scene.render().image(), let text = info.image()
+        else { return }
         context.interpolationQuality = .none
         context.draw(pond, in: CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(text, in: CGRect(x: origin.x * pixel, y: height - (origin.y + info.height) * pixel, width: info.width * pixel, height: info.height * pixel))
@@ -103,7 +105,14 @@ struct Snapshot {
         RunLoop.main.run(until: .now + 0.3)
         window.setContentSize(view.fittingSize)
         RunLoop.main.run(until: .now + 0.3)
-        guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        // Twice as large, to be sharp on every screen.
+        let size = view.bounds.size
+        guard
+            let picture = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        picture.size = size
         view.cacheDisplay(in: view.bounds, to: picture)
         save(picture)
     }

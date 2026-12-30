@@ -28,9 +28,11 @@ enum SystemWallpaper {
         let earlier = store.dictionary(forKey: key) as? [String: String] ?? [:]
         for screen in screens {
             guard let path = earlier[screen.localizedName], FileManager.default.fileExists(atPath: path) else { continue }
-            try? NSWorkspace.shared.setDesktopImageURL(URL(filePath: path), for: screen, options: [
-                .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true,
-            ])
+            try? NSWorkspace.shared.setDesktopImageURL(
+                URL(filePath: path), for: screen,
+                options: [
+                    .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true,
+                ])
         }
     }
 

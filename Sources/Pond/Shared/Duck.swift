@@ -47,7 +47,9 @@ enum DuckKind {
 
     private static let bigHead = Sprite([".hhhh..", "hhhhhh.", "hhhkhbb", "hhhhhbb", ".hhhh..", ".nnnn.."])
     private static let bigBody = Sprite(["oo............", "ooo..ooooooooo", "ooooowwwwwoooo", ".ooowwwwwwwooo", ".ooowwwwwwoooo", "..oooowwwooooo", "...oooooooooo."])
-    private static let bigAsleep = Sprite([".....hhhhh....", "....hhhhhhh...", "oo..hhhhhhhn..", "ooo.hkkhhhnno.", "oooowhhhhwoooo", ".ooowwwwwwwooo", ".ooowwwwwwoooo", "..oooowwwooooo", "...oooooooooo."])
+    private static let bigAsleep = Sprite([
+        ".....hhhhh....", "....hhhhhhh...", "oo..hhhhhhhn..", "ooo.hkkhhhnno.", "oooowhhhhwoooo", ".ooowwwwwwwooo", ".ooowwwwwwoooo", "..oooowwwooooo", "...oooooooooo.",
+    ])
     private static let smallHead = Sprite([".hhh..", "hhkhb.", "hhhhbb", ".hhh.."])
     private static let smallBody = Sprite(["o........", "oo.ooooo.", "ooowwoooo", ".oowwwooo", "..oooooo."])
     private static let smallAsleep = Sprite(["...hhh...", "o.hhhhh..", "oohkkhooo", "ooowwoooo", ".oowwwooo", "..oooooo."])

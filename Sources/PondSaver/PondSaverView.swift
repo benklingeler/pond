@@ -68,7 +68,8 @@ final class PondSaverView: ScreenSaverView {
     /// The home folder of a screen saver is a sandbox, so the path comes from the account.
     private func readSettings() {
         guard let home = getpwuid(getuid())?.pointee.pw_dir.map({ String(cString: $0) }),
-              let values = NSDictionary(contentsOfFile: home + "/Library/Preferences/com.benklingeler.pond.plist") as? [String: Any] else { return }
+            let values = NSDictionary(contentsOfFile: home + "/Library/Preferences/com.benklingeler.pond.plist") as? [String: Any]
+        else { return }
         settings = Settings(values: values)
         // The battery saver is for the wallpaper. Here the pond always moves.
         settings.isSaving = false

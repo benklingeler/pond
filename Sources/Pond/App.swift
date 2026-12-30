@@ -137,7 +137,11 @@ final class App: NSObject, NSApplicationDelegate {
         } else if !isMoving, let timer = frameTimer {
             timer.invalidate()
             frameTimer = nil
-            if settings.isSaving { wallpapers.forEach { $0.scene.sleepAll(); $0.drawPond() } }
+            if settings.isSaving {
+                wallpapers.forEach {
+                    $0.scene.sleepAll(); $0.drawPond()
+                }
+            }
         }
     }
 
@@ -186,13 +190,15 @@ final class App: NSObject, NSApplicationDelegate {
     /// True if no window, menu bar or Dock covers the point.
     private func isDesktop(_ point: NSPoint) -> Bool {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }), screen.visibleFrame.contains(point),
-              let main = NSScreen.screens.first,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+            let main = NSScreen.screens.first,
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
         let flipped = CGPoint(x: point.x, y: main.frame.maxY - point.y)
         return !windows.contains { window in
             guard let layer = window[kCGWindowLayer as String] as? Int, (0..<Int(CGWindowLevelForKey(.dockWindow))).contains(layer),
-                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds) else { return false }
+                (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds)
+            else { return false }
             return frame.contains(flipped)
         }
     }

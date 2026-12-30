@@ -125,7 +125,9 @@ final class SettingsState {
 /// Unlike the button style of macOS, it also shows what is on while another window is active.
 private struct ChipStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
             configuration.label
                 .padding(.horizontal, 9).padding(.vertical, 4)
                 .foregroundStyle(configuration.isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
@@ -191,7 +193,9 @@ struct SettingsView: View {
             LabeledContent {
                 HStack {
                     TextField("Town", text: $state.town, prompt: Text("Berlin"))
-                        .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading).frame(width: 130).focused($isTownFocused).disabled(state.isSearching).onSubmit(state.search)
+                        .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading).frame(width: 130).focused($isTownFocused).disabled(
+                            state.isSearching
+                        ).onSubmit(state.search)
                     if state.isSearching {
                         ProgressView().controlSize(.small).accessibilityLabel("Searching")
                     } else {
@@ -257,7 +261,9 @@ struct SettingsView: View {
 
     /// A `DisclosureGroup` would squeeze its rows together in this form.
     private var moreButton: some View {
-        Button { state.showsMore.toggle() } label: {
+        Button {
+            state.showsMore.toggle()
+        } label: {
             HStack {
                 Text("More")
                 Spacer()
