@@ -1,4 +1,5 @@
-# Pond has no Swift packages, so the actions in CI are the only dependencies.
+# Pond has no Swift packages, so the actions in CI are all that Dependabot can raise. Two tools are raised by hand:
+# Gitleaks in .github/workflows/ci.yml and git-cliff in scripts/prepare-release.sh.
 version: 2
 updates:
   - package-ecosystem: github-actions

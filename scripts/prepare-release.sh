@@ -23,7 +23,6 @@ version=${tag#v}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version with three numbers: $tag" >&2; exit 1; }
 
 git switch --quiet --create "release/v$version"
-touch CHANGELOG.md
 cliff --unreleased --tag "v$version" --prepend CHANGELOG.md
 build=$(($(plutil -extract CFBundleVersion raw Info.plist) + 1))
 for plist in Info.plist Sources/PondSaver/Info.plist; do

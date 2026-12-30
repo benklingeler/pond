@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-swift format lint --strict --recursive Sources Tests demo &
+swift format lint --strict --recursive Sources Tests demo Package.swift &
 format=$!
 scripts/check-docs.sh &
 documents=$!

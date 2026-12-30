@@ -26,6 +26,3 @@ commit_parsers = [
   { message = "^revert", group = "<!-- 3 -->Reverted" },
   { message = ".*", skip = true },
 ]
-
-[bump]
-initial_tag = "v0.3.0"

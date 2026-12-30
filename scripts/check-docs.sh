@@ -17,10 +17,10 @@ for doc in *.md; do
     [ -e "$path" ] || report "$doc" "$path"
   done < <({ grep -oE '\]\([^)# ]+' "$doc" | cut -c3-; grep -oE '(src|srcset|href)="[^"# ]+' "$doc" | cut -d'"' -f2; } | grep -vE '^[a-z]+:')
 
-  # Paths in code spans, if they start in a folder of this repo. What Git ignores comes from a build.
+  # Paths in code spans and commands, if they start in a folder of this repo. What Git ignores comes from a build.
   while read -r path; do
     [ ! -d "${path%%/*}" ] || [ -e "$path" ] || git check-ignore -q "$path" || report "$doc" "$path"
-  done < <(grep -oE '`(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+' "$doc" | tr -d '`')
+  done < <(grep -oE '(^|`)(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+' "$doc" | tr -d '`')
 done
 
 [ "$dead" -eq 0 ] || exit 1
