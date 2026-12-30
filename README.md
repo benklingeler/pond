@@ -4,6 +4,7 @@ An animated pixel wallpaper for macOS: a dark pond with ducks, the time, the wea
 the battery. It lies below the desktop icons.
 
 - Click the pond to throw bread, click a duck to pet it. Hungry or neglected ducks get grumpy, nothing worse.
+- The sun crosses the sky from sunrise to sunset in your town, the moon from sunset to sunrise.
 - The duck in the menu bar has everything else: number of ducks, battery saver, town, start at login.
 - The battery saver shows a still picture that changes once a minute. A click wakes the ducks for 20 seconds. By
   default it turns on when the Mac runs on battery. A click on the leaf in the wallpaper moves on from automatic to on

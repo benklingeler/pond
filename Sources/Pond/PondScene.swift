@@ -2,7 +2,7 @@ import Foundation
 
 enum Falling { case nothing, snow, rain }
 
-/// The pond of one screen: waves, island, weather and ducks, drawn into a small canvas.
+/// The pond of one screen: sky, waves, weather, plants and ducks, drawn into a small canvas.
 final class PondScene {
     private struct Wave {
         let level: Double, height: Double, length: Double, speed: Double
@@ -19,6 +19,7 @@ final class PondScene {
     let height: Int
     var falling = Falling.nothing
     var isNight = false
+    var light = SkyLight(at: .now, town: nil)
     var ducks: [Duck] = []
     /// Scene coordinates of the pointer, or nil while it is on another screen.
     var pointer: (x: Double, y: Double)?
@@ -30,6 +31,8 @@ final class PondScene {
     private let leftEdge: Double
     private let backWaves: [Wave]
     private let frontWave: Wave
+    private let deepWaves: [Wave]
+    private var nature: Nature
 
     init(width: Int, height: Int, leftEdge: Int) {
         self.width = width
@@ -43,6 +46,11 @@ final class PondScene {
             Wave(level: h * 0.71, height: 3, length: 33, speed: 0.28),
         ]
         frontWave = Wave(level: h * 0.85, height: 1.6, length: 24, speed: 0.45)
+        deepWaves = [
+            Wave(level: h * 0.888, height: 1.2, length: 31, speed: 0.2),
+            Wave(level: h * 0.933, height: 1.2, length: 37, speed: -0.15),
+        ]
+        nature = Nature(width: width, height: height, waterLevel: frontWave.level, leftEdge: leftEdge)
         flakes = (0..<width * height / 1700).map { _ in
             Flake(x: .random(in: 0..<Double(width)), y: .random(in: 0..<h * 0.84), isNear: .random(in: 0...2) == 0, sway: .random(in: 0...6))
         }
@@ -95,6 +103,7 @@ final class PondScene {
     func step(_ dt: Double) {
         time += dt
         stepFlakes(dt)
+        nature.step(dt)
         for crumb in crumbs {
             crumb.age += dt
             let water = waterline(crumb.x)
@@ -138,18 +147,20 @@ final class PondScene {
 
     func render() -> Canvas {
         canvas.clear(Palette.sky)
+        light.draw(on: &canvas, leftEdge: Int(leftEdge), horizon: backWaves[0].level)
         for (wave, color) in zip(backWaves, Palette.backWaves) { drawWave(wave, color) }
-        drawIsland()
         if falling != .nothing {
             for flake in flakes {
                 canvas.fill(Int(flake.x), Int(flake.y), 1, falling == .rain ? 3 : 1, flake.isNear ? Palette.flakeNear : Palette.flakeFar)
             }
         }
+        nature.drawReeds(on: &canvas, waterline: waterline, time: time)
         for duck in ducks { duck.draw(on: &canvas, waterline: Int(waterline(duck.x)), time: time) }
-        for (x, y) in drawWave(frontWave, Palette.water).enumerated() where !isBehindDuck(x) {
-            canvas.fill(x, y, 1, 1, Palette.crest)
-        }
-        drawGlints()
+        let surface = drawWave(frontWave, Palette.water)
+        for (wave, color) in zip(deepWaves, Palette.deepWater) { drawWave(wave, color) }
+        nature.drawUnderWater(on: &canvas, time: time)
+        for (x, y) in surface.enumerated() where !isBehindDuck(x) { canvas.fill(x, y, 1, 1, Palette.crest) }
+        nature.drawPads(on: &canvas, waterline: waterline)
         for crumb in crumbs { canvas.fill(Int(crumb.x), Int(crumb.y) - 1, 2, 2, rgb(0xC9A26A)) }
         return canvas
     }
@@ -167,33 +178,5 @@ final class PondScene {
     /// The bright crest would cut through a swimming duck.
     private func isBehindDuck(_ x: Int) -> Bool {
         ducks.contains { abs(Double(x) - $0.x) < ($0.kind.isSmall ? 4 : 6) }
-    }
-
-    private func drawIsland() {
-        let center = Int(Double(width) * 0.87), top = Int(frontWave.level) - 6
-        for (offset, half) in [18, 25, 30, 34, 37, 39].enumerated() {
-            canvas.fill(center - half, top + offset, half * 2, 1, Palette.island)
-        }
-        canvas.fill(center - 40, top + 6, 80, 8, Palette.island)
-        if falling == .snow { canvas.fill(center - 18, top, 36, 1, Palette.crest) }
-        drawTree(x: center - 6, base: top, height: 34)
-        drawTree(x: center + 12, base: top, height: 22)
-    }
-
-    private func drawTree(x: Int, base: Int, height: Int) {
-        for row in 0..<height {
-            let half = row / 4 + 1
-            canvas.fill(x - half, base - 3 - height + row, half * 2, 1, Palette.tree)
-        }
-        canvas.fill(x - 1, base - 3, 2, 3, Palette.tree)
-    }
-
-    private func drawGlints() {
-        let top = Int(frontWave.level) + 6, rows = max(1, (height - top) / 5)
-        for i in 0..<width / 23 {
-            let drift = time * (0.6 + Double(i % 3) * 0.35)
-            let x = (Double(i * 67) + drift).truncatingRemainder(dividingBy: Double(width + 12)) - 12
-            canvas.fill(Int(x), top + (i * 3 % rows) * 5, 4 + i % 4 * 2, 1, Palette.glint)
-        }
     }
 }

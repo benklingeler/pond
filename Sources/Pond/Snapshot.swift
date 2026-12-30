@@ -1,7 +1,7 @@
 import AppKit
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
-/// `Pond --snapshot out.png [snow|rain|clear] [hungry] [sleeping] [feeding] [petting] [saver] [empty] [laptop]`
+/// `Pond --snapshot out.png [snow|rain|clear] [hungry] [sleeping] [feeding] [petting] [saver] [empty] [laptop] [night]`
 struct Snapshot {
     private let path: String
     private let flags: Set<String>
@@ -17,7 +17,8 @@ struct Snapshot {
         let pixel = Int(Wallpaper.pixel), inset = 80 / pixel, isEmpty = flags.contains("empty")
         let scene = PondScene(width: screen.width / pixel, height: screen.height / pixel, leftEdge: inset)
         let code = flags.contains("rain") ? 61 : flags.contains("clear") ? 0 : 73
-        let weather = Weather(temperature: -3, code: code, isDay: true)
+        let weather = Weather(temperature: -3, code: code, isDay: !flags.contains("night"))
+        scene.light = SkyLight(isDay: weather.isDay, progress: weather.isDay ? 0.3 : 0.75)
         scene.falling = isEmpty ? .nothing : weather.falling
         scene.fillPond(with: DuckKind.flock.map { _ in flags.contains("hungry") ? DuckCare(fullness: 0.1, affection: 0.1) : DuckCare() })
         for (duck, x) in zip(scene.ducks, [0.36, 0.48, 0.55, 0.66, 0.73]) { duck.x = Double(scene.width) * x }

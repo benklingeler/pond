@@ -8,11 +8,9 @@ func rgb(_ hex: UInt32) -> Pixel { 0xFF00_0000 | hex }
 enum Palette {
     static let sky = rgb(0x101011)
     static let backWaves = [rgb(0x131315), rgb(0x161618), rgb(0x19191B)]
-    static let water = rgb(0x1E1E21)
+    static let water = rgb(0x1C1D20)
+    static let deepWater = [rgb(0x191A1D), rgb(0x16171A)]
     static let crest = rgb(0x35353A)
-    static let glint = rgb(0x28282C)
-    static let island = rgb(0x232326)
-    static let tree = rgb(0x1F1F22)
     static let flakeFar = rgb(0x3B3B3E)
     static let flakeNear = rgb(0x5C5C60)
     static let text = rgb(0x7C7C82)

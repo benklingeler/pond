@@ -82,6 +82,7 @@ final class App: NSObject, NSApplicationDelegate {
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
         if isSaving { wallpapers.forEach { $0.scene.sleepAll() } }
         applyWeather()
+        moveSkyLight()
         updatePanels()
         wallpapers.forEach { $0.drawPond() }
         clearMenuBar()
@@ -184,11 +185,20 @@ final class App: NSObject, NSApplicationDelegate {
         caresAged = now
         let hour = Calendar.current.component(.hour, from: now)
         wallpapers.forEach { $0.scene.isNight = hour >= 23 || hour < 7 }
+        moveSkyLight()
         battery = Battery.read()
         updatePanels()
         updateMotion()
         saveDucks()
         Task { await refreshWeather() }
+    }
+
+    private func moveSkyLight() {
+        let light = SkyLight(at: .now, town: settings.town)
+        for wallpaper in wallpapers {
+            wallpaper.scene.light = light
+            if frameTimer == nil { wallpaper.drawPond() }
+        }
     }
 
     private func updatePanels() {
@@ -244,6 +254,7 @@ final class App: NSObject, NSApplicationDelegate {
         do {
             guard let town = try await OpenMeteo.find(name) else { return tell("No town called \(name)", "Check the spelling or try the next larger town.") }
             settings.town = town
+            moveSkyLight()
             weather = .unknown
             weatherLoaded = .distantPast
             await refreshWeather(force: true)
