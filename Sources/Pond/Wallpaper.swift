@@ -46,6 +46,13 @@ final class Wallpaper {
         return (Double((point.x - screenFrame.minX) / view.pixel), Double((screenFrame.maxY - point.y) / view.pixel))
     }
 
+    /// Shows what a click at this point would reach. Nil while the pointer is somewhere else.
+    func hover(_ point: NSPoint?) {
+        let spot = point.flatMap { self.spot(at: $0) }
+        if case .pond(let x, let y) = spot { scene.hover = (x, y) } else { scene.hover = nil }
+        if case .panel(let action) = spot { view.highlight = action } else { view.highlight = nil }
+    }
+
     func spot(at point: NSPoint) -> Spot? { pondPoint(point).map { view.spot(x: $0.x, y: $0.y) } }
 }
 

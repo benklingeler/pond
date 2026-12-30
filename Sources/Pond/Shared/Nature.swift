@@ -114,11 +114,18 @@ struct Nature {
         }
     }
 
-    mutating func step(_ dt: Double) {
+    /// Fish are curious: they swim up to a `visitor`, the pointer under water, until a click scares them.
+    mutating func step(_ dt: Double, visitor: (x: Double, y: Double)?) {
         rustle.strength = max(0, rustle.strength - dt / 2.5)
         for i in fish.indices {
             fish[i].fright = max(0, fish[i].fright - dt / 2.5)
-            fish[i].x += (fish[i].facesRight ? 1 : -1) * (fish[i].speed + 48 * fish[i].fright) * dt
+            var speed = fish[i].speed + 48 * fish[i].fright
+            if let visitor, fish[i].fright == 0, abs(visitor.x - fish[i].x) < 90 {
+                let distance = visitor.x - fish[i].x
+                if abs(distance) > 3 { fish[i].facesRight = distance > 0 }
+                speed = abs(distance) > 12 ? 14 : 0
+            }
+            fish[i].x += (fish[i].facesRight ? 1 : -1) * speed * dt
             // They turn around outside the screen.
             if fish[i].x < -20 { fish[i].facesRight = true } else if fish[i].x > Double(width) + 20 { fish[i].facesRight = false }
         }
@@ -126,13 +133,20 @@ struct Nature {
 
     // MARK: Drawing
 
-    /// Reeds, drawn before the water, which hides their feet.
-    func drawReeds(on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double) {
+    /// Reeds, drawn before the water, which hides their feet. They bend away from the pointer.
+    func drawReeds(
+        on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double, hover: (x: Double, y: Double)?
+    ) {
         let head = tones.lit(rgb(0x5C4633), gain: 0.4)
         for stem in stems {
             let base = Int(waterline(Double(stem.x))) + 3, color = tones.lit(stem.color)
             let shake = rustle.strength * max(0, 1 - abs(Double(stem.x) - rustle.x) / 40) * 6 * sin(time * 14 + Double(stem.x))
-            let bend = stem.lean + 1.5 * sin(time * 0.5 + Double(stem.x) * 0.06) + wind * 0.3 + shake
+            var push = 0.0
+            if let hover, hover.y < Double(base), hover.y > Double(base - stem.height - 12) {
+                let distance = Double(stem.x) - hover.x
+                push = max(0, 1 - abs(distance) / 16) * (distance < 0 ? -9 : 9)
+            }
+            let bend = stem.lean + 1.5 * sin(time * 0.5 + Double(stem.x) * 0.06) + wind * 0.3 + shake + push
             for i in 0..<stem.height {
                 let share = Double(i) / Double(stem.height)
                 canvas.fill(stem.x + Int((bend * share * share).rounded()), base - i, !stem.hasHead && share < 0.45 ? 2 : 1, 1, color)
@@ -187,7 +201,7 @@ struct Nature {
 }
 
 /// SplitMix64, so that a pond looks the same after each start.
-private struct SeededRandom: RandomNumberGenerator {
+struct SeededRandom: RandomNumberGenerator {
     var state: UInt64
 
     mutating func next() -> UInt64 {

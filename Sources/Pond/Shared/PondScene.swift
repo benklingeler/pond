@@ -17,6 +17,11 @@ final class PondScene {
     var ducks: [Duck] = []
     /// Scene coordinates of the pointer, or nil while it is on another screen.
     var pointer: (x: Double, y: Double)?
+    /// The same, but only while no window covers the pond there. Whatever a click would reach moves a little.
+    var hover: (x: Double, y: Double)?
+    private var lastHover: (x: Double, y: Double)?
+    /// The pointer pushes a small wave over the water.
+    private var ripple = (x: 0.0, strength: 0.0)
 
     private(set) var tones: Tones
     private(set) var time = 0.0
@@ -30,6 +35,7 @@ final class PondScene {
     /// Counts down from 1 after a click on the sun.
     private var rays = 0.0
     private let leftEdge: Double
+    private let mountains: Mountains
     private let backWaves: [Wave]
     private let frontWave: Wave
     private let deepWaves: [Wave]
@@ -41,16 +47,17 @@ final class PondScene {
         canvas = Canvas(width: width, height: height)
         let h = Double(height)
         backWaves = [
-            Wave(level: h * 0.44, height: 5, length: 52, speed: 0.16),
-            Wave(level: h * 0.58, height: 4, length: 41, speed: -0.22),
-            Wave(level: h * 0.71, height: 3, length: 33, speed: 0.28),
+            Wave(level: h * 0.56, height: 3.5, length: 52, speed: 0.16),
+            Wave(level: h * 0.65, height: 3, length: 41, speed: -0.22),
+            Wave(level: h * 0.745, height: 2.5, length: 33, speed: 0.28),
         ]
         frontWave = Wave(level: h * 0.85, height: 1.6, length: 24, speed: 0.45)
         deepWaves = [
             Wave(level: h * 0.888, height: 1.2, length: 31, speed: 0.2),
             Wave(level: h * 0.933, height: 1.2, length: 37, speed: -0.15),
         ]
-        sky = Sky(width: width, height: height, horizon: h * 0.44)
+        mountains = Mountains(width: width, horizon: backWaves[0].level)
+        sky = Sky(width: width, height: height, horizon: backWaves[0].level)
         nature = Nature(width: width, height: height, waterLevel: frontWave.level, leftEdge: leftEdge)
         frog = Frog(pad: nature.padCount - 3)
         tones = Tones(light: light, cloudiness: 0, tint: 1)
@@ -60,11 +67,21 @@ final class PondScene {
         wave.level + wave.height * (sin(x / wave.length + time * wave.speed) + 0.5 * sin(x / (wave.length * 0.43) - time * wave.speed * 1.7))
     }
 
-    func waterline(_ x: Double) -> Double { surface(frontWave, x) }
+    func waterline(_ x: Double) -> Double {
+        let level = surface(frontWave, x), distance = abs(x - ripple.x)
+        guard ripple.strength > 0, distance < 40 else { return level }
+        return level + 2.6 * ripple.strength * (1 - distance / 40) * cos(distance / 5 - time * 7)
+    }
+
+    private func duck(atX x: Double, y: Double) -> Duck? { ducks.last { $0.contains(x, y, waterline: waterline($0.x)) } }
+
+    private func isLight(atX x: Double, y: Double) -> Bool {
+        hypot(x - Double(lightCenter.x), y - Double(lightCenter.y)) < Double(SkyLight.radius + 2) && y < mountains.top(atX: x)
+    }
 
     private var horizon: Double { backWaves[0].level }
     private var range: ClosedRange<Double> { leftEdge + 12...Double(width) - 12 }
-    private var lightCenter: (x: Int, y: Int) { light.center(width: width, height: height, leftEdge: leftEdge, horizon: horizon) }
+    private var lightCenter: (x: Int, y: Int) { light.center(width: width, height: height, leftEdge: leftEdge, mountains: mountains) }
 
     // MARK: Conditions
 
@@ -93,7 +110,7 @@ final class PondScene {
     /// Everything in the pond answers to a click in its own way. A click on the open pond throws a piece of bread.
     func click(x: Double, y: Double) {
         let water = waterline(x), spots = nature.frogSpots(waterline: waterline)
-        if let duck = ducks.last(where: { $0.contains(x, y, waterline: waterline($0.x)) }) {
+        if let duck = duck(atX: x, y: y) {
             duck.pet(at: time)
         } else if ball?.contains(x, y) == true {
             kickBall(fromX: x)
@@ -104,7 +121,7 @@ final class PondScene {
             leap(to: pad, spots: spots)
         } else if nature.rustle(atX: x, y: y, waterline: waterline) {
             releaseInsects(x: x, y: y)
-        } else if hypot(x - Double(lightCenter.x), y - Double(lightCenter.y)) < Double(SkyLight.radius + 2), y < horizon {
+        } else if isLight(atX: x, y: y) {
             if light.isDay { rays = 1 } else { shootStar() }
         } else if let cloud = sky.cloud(atX: x, y: y) {
             shower(from: cloud)
@@ -207,13 +224,23 @@ final class PondScene {
         time += dt
         rays = max(0, rays - dt / 2.5)
         sky.step(dt, time: time, waterline: waterline)
-        nature.step(dt)
+        stepHover(dt)
+        nature.step(dt, visitor: hover.flatMap { $0.y > waterline($0.x) + 5 ? $0 : nil })
         for i in particles.indices { particles[i].step(dt, floor: waterline(particles[i].x)) }
         particles.removeAll { $0.life <= 0 }
         if let wet = frog.step(dt, time: time, spots: nature.frogSpots(waterline: waterline)) { splash(x: wet.x, y: wet.y - 5, count: 8) }
         if let x = ball?.x, ball?.step(dt, water: waterline(x), range: range) == true { splash(x: x, y: waterline(x), count: 6) }
         stepCrumbs(dt)
         stepDucks(dt)
+    }
+
+    private func stepHover(_ dt: Double) {
+        ripple.strength = max(0, ripple.strength - dt / 1.6)
+        if let hover, let lastHover, abs(hover.x - lastHover.x) > 1, abs(hover.y - surface(frontWave, hover.x)) < 9 {
+            ripple = (hover.x, max(ripple.strength, min(1, 0.3 + abs(hover.x - lastHover.x) / 30)))
+        }
+        lastHover = hover
+        if let hover, abs(hover.x - frog.x) < 45, abs(hover.y - frog.y) < 45 { frog.look(toX: hover.x) }
     }
 
     private func stepCrumbs(_ dt: Double) {
@@ -251,17 +278,24 @@ final class PondScene {
     func render() -> Canvas {
         canvas.clear(tones.sky)
         sky.drawStars(on: &canvas, tones: tones, time: time)
-        light.draw(on: &canvas, at: lightCenter, tones: tones, rays: rays)
-        sky.drawClouds(on: &canvas, tones: tones)
-        for (wave, color) in zip(backWaves, tones.backWaves) { drawWave(wave, color) }
+        let target = hover.flatMap { duck(atX: $0.x, y: $0.y) }, bounce = Int(time * 4) % 2
+        let isLightHovered = hover.map { isLight(atX: $0.x, y: $0.y) } ?? false
+        light.draw(on: &canvas, at: lightCenter, tones: tones, rays: rays, isHovered: isLightHovered)
+        sky.drawClouds(on: &canvas, tones: tones, hover: isLightHovered ? nil : hover)
+        mountains.draw(on: &canvas, tones: tones)
+        for (wave, color) in zip(backWaves, tones.backWaves) { drawWave({ surface(wave, $0) }, color) }
         sky.drawFalling(on: &canvas, tones: tones)
-        nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind)
-        for duck in ducks { duck.draw(on: &canvas, waterline: Int(waterline(duck.x)), time: time, tones: tones) }
-        ball?.draw(on: &canvas)
-        let surface = drawWave(frontWave, tones.water)
-        for (wave, color) in zip(deepWaves, tones.deepWater) { drawWave(wave, color) }
+        nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind, hover: hover)
+        for duck in ducks {
+            let lift = duck === target && duck.mode != .sleeping && !duck.care.isGrumpy ? bounce : 0
+            duck.draw(on: &canvas, waterline: Int(waterline(duck.x)) - lift, time: time, tones: tones)
+        }
+        let isBallHovered = target == nil && hover.map { ball?.contains($0.x, $0.y) == true } ?? false
+        ball?.draw(on: &canvas, lift: isBallHovered ? bounce : 0)
+        let crest = drawWave(waterline, tones.water)
+        for (wave, color) in zip(deepWaves, tones.deepWater) { drawWave({ surface(wave, $0) }, color) }
         nature.drawUnderWater(on: &canvas, tones: tones, time: time)
-        for (x, y) in surface.enumerated() where !isBehindAnimal(x) { canvas.fill(x, y, 1, 1, tones.crest) }
+        for (x, y) in crest.enumerated() where !isBehindAnimal(x) { canvas.fill(x, y, 1, 1, tones.crest) }
         nature.drawPads(on: &canvas, tones: tones, waterline: waterline)
         frog.draw(on: &canvas, time: time)
         for crumb in crumbs { canvas.fill(Int(crumb.x), Int(crumb.y) - 1, 2, 2, rgb(0xC9A26A)) }
@@ -271,8 +305,8 @@ final class PondScene {
 
     /// Fills whole rows below the lowest point of the wave, which is much faster than column by column.
     @discardableResult
-    private func drawWave(_ wave: Wave, _ color: Pixel) -> [Int] {
-        let tops = (0..<width).map { Int(surface(wave, Double($0))) }
+    private func drawWave(_ line: (Double) -> Double, _ color: Pixel) -> [Int] {
+        let tops = (0..<width).map { Int(line(Double($0))) }
         let lowest = tops.max() ?? height
         for (x, top) in tops.enumerated() { canvas.fill(x, top, 1, lowest - top, color) }
         canvas.fill(0, lowest, width, height - lowest, color)

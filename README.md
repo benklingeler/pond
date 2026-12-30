@@ -4,7 +4,8 @@ An animated pixel wallpaper and screen saver for macOS: a quiet pond with ducks,
 next meeting and the battery. The wallpaper lies below the desktop icons.
 
 - The day follows the real sun in your town: light bluish gray by day, warm at dawn and dusk, nearly black with stars
-  and a moon at night. Clouds, rain and snow come from the current weather.
+  and a moon at night. Sun and moon rise and set behind the mountains. Clouds, rain and snow come from the current
+  weather.
 - Everything answers to a click. A selection box and a click on the info line leave the pond alone.
 
   | Click on | What happens |
@@ -17,6 +18,9 @@ next meeting and the battery. The wallpaper lies below the desktop icons.
   | The deep water | Bubbles rise and the fish flee. |
   | The sun, the moon, a cloud | Rays, a shooting star, a shower. |
   | The open sky | A gust of wind. |
+
+- The pond also answers to the pointer: reeds bend away, the water ripples, fish come closer, ducks and the ball bob, and
+  what else can be clicked stands out a little. This rests while the battery saver is on.
 
 - The battery saver shows a still picture that changes once a minute. A click on the battery turns it on and off, and the
   battery shows a leaf while it is on. A click on the pond wakes it for 20 seconds. By default the saver follows the

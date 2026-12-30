@@ -21,9 +21,10 @@ struct InfoPanel: Equatable {
 
     private static func width(_ entry: Entry) -> Int { Icon.size + iconGap + PixelFont.small.width(entry.text) }
 
-    func render() -> (canvas: Canvas, areas: [(x: Range<Int>, action: Action)]) {
+    /// `highlight` underlines the entry with this action.
+    func render(highlight: Action? = nil) -> (canvas: Canvas, areas: [(x: Range<Int>, action: Action)]) {
         let line = entries.reduce(0) { $0 + Self.width($1) + Self.entryGap }
-        var canvas = Canvas(width: max(1, line, PixelFont.large.width(clock)), height: Self.height)
+        var canvas = Canvas(width: max(1, line, PixelFont.large.width(clock)), height: Self.height + 3)
         canvas.text(clock, x: 0, y: 0, font: .large, color: clockColor)
 
         var x = 0, areas: [(x: Range<Int>, action: Action)] = []
@@ -31,7 +32,10 @@ struct InfoPanel: Equatable {
         for entry in entries {
             canvas.icon(entry.icon, x: x, y: y, color: entry.color)
             canvas.text(entry.text, x: x + Icon.size + Self.iconGap, y: y + (Icon.size - PixelFont.small.height) / 2, color: entry.textColor)
-            if let action = entry.action { areas.append((x - 4..<x + Self.width(entry) + 4, action)) }
+            if let action = entry.action {
+                areas.append((x - 4..<x + Self.width(entry) + 4, action))
+                if action == highlight { canvas.fill(x, Self.height + 2, Self.width(entry), 1, entry.textColor) }
+            }
             x += Self.width(entry) + Self.entryGap
         }
         return (canvas, areas)

@@ -83,12 +83,15 @@ struct Sky {
         for star in stars { canvas.fill(star.x, star.y, 1, 1, sin(time * 0.8 + star.phase) > 0.3 ? color : dim) }
     }
 
-    func drawClouds(on canvas: inout Canvas, tones: Tones) {
+    /// The cloud under the pointer gets a little brighter.
+    func drawClouds(on canvas: inout Canvas, tones: Tones, hover: (x: Double, y: Double)?) {
+        let target = hover.flatMap { self.cloud(atX: $0.x, y: $0.y) }
         for cloud in clouds.prefix(cloudCount) {
-            let y = Int(cloud.y)
+            let y = Int(cloud.y), isHovered = target.map { $0.x == cloud.x && $0.y == cloud.y } ?? false
+            let color = isHovered ? mix(tones.cloud, rgb(0xFFFFFF), 0.12 + 0.3 * tones.day) : tones.cloud
             for (offset, share, top, height) in [(0.0, 1.0, 0, 3), (0.0, 0.84, -3, 3), (0.24, 0.24, -6, 3), (-0.1, 0.46, -7, 4), (-0.1, 0.3, -10, 3)] {
                 let half = cloud.width * share / 2
-                canvas.fill(Int(cloud.x + cloud.width * offset - half), y + top, Int(half * 2), height, tones.cloud)
+                canvas.fill(Int(cloud.x + cloud.width * offset - half), y + top, Int(half * 2), height, color)
             }
         }
     }

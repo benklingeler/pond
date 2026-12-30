@@ -52,16 +52,18 @@ struct SkyLight {
 
     static let radius = 17
 
-    /// It rises and sets behind the waves, whose top is the horizon.
-    func center(width: Int, height: Int, leftEdge: Double, horizon: Double) -> (x: Int, y: Int) {
+    /// It rises and sets behind the mountains: at sunrise and sunset its upper edge just touches them.
+    func center(width: Int, height: Int, leftEdge: Double, mountains: Mountains) -> (x: Int, y: Int) {
         let margin = Double(Self.radius + 14), left = leftEdge + margin, right = Double(width) - margin
-        let low = horizon + 26, high = Double(height) * 0.17
+        let ridge = mountains.top(atX: left) * (1 - progress) + mountains.top(atX: right) * progress
+        let low = ridge + Double(Self.radius), high = Double(height) * 0.17
         return (Int(left + (right - left) * progress), Int(low - (low - high) * sin(.pi * progress)))
     }
 
-    /// `rays` goes from 0 to 1 and draws short beams around the sun.
-    func draw(on canvas: inout Canvas, at center: (x: Int, y: Int), tones: Tones, rays: Double) {
-        let (x, y) = center, color = isDay ? tones.sun : tones.moon
+    /// `rays` goes from 0 to 1 and draws short beams around the sun. Under the pointer the sun and the moon grow a little.
+    func draw(on canvas: inout Canvas, at center: (x: Int, y: Int), tones: Tones, rays: Double, isHovered: Bool) {
+        let (x, y) = center, growth = isHovered ? 2 : 0
+        let color = isDay ? tones.sun : isHovered ? mix(tones.moon, rgb(0xFFFFFF), 0.1) : tones.moon
         func disc(_ radius: Int, _ color: Pixel) {
             for row in -radius...radius {
                 let half = Int((pow(Double(radius) + 0.5, 2) - Double(row * row)).squareRoot())
@@ -69,7 +71,7 @@ struct SkyLight {
             }
         }
         if isDay { for (radius, ring) in zip([104, 68, 38], tones.halo) { disc(radius, ring) } }
-        disc(Self.radius, color)
+        disc(Self.radius + growth, color)
         if isDay {
             guard rays > 0 else { return }
             let length = Int(7 * sin(.pi * rays)) + 1

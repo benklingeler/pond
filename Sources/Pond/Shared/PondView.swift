@@ -40,10 +40,17 @@ final class PondView: NSView {
 
     func drawPond() { set(scene.render(), on: pondLayer) }
 
+    /// The entry under the pointer.
+    var highlight: InfoPanel.Action? { didSet { if highlight != oldValue { drawPanel() } } }
+
     func show(_ panel: InfoPanel) {
         guard panel != self.panel else { return }
         self.panel = panel
-        let (canvas, areas) = panel.render()
+        drawPanel()
+    }
+
+    private func drawPanel() {
+        guard let (canvas, areas) = panel?.render(highlight: highlight) else { return }
         panelAreas = areas
         panelWidth = canvas.width
         set(canvas, on: panelLayer) {

@@ -75,6 +75,8 @@ struct Frog {
 
     func contains(_ px: Double, _ py: Double) -> Bool { isResting && abs(px - x) < 7 && py > y - 9 && py < y + 2 }
 
+    mutating func look(toX px: Double) { if isResting, abs(px - x) > 3 { facesRight = px > x } }
+
     /// `spots` are the places on the pads.
     mutating func leap(to target: Int, spots: [(x: Double, y: Double)]) {
         guard isResting, target != pad, spots.indices.contains(target) else { return }
@@ -177,10 +179,10 @@ struct Ball {
         return true
     }
 
-    func draw(on canvas: inout Canvas) {
+    func draw(on canvas: inout Canvas, lift: Int) {
         // It rolls while it moves.
         let isUpright = Int((x / 5).rounded(.down)) % 2 == 0
-        canvas.sprite(isUpright ? Self.upright : Self.turned, x: Int(x) - 3, y: Int(y) - 7, colors: ["r": rgb(0xB0605A), "w": rgb(0xB9B6AE)])
+        canvas.sprite(isUpright ? Self.upright : Self.turned, x: Int(x) - 3, y: Int(y) - 7 - lift, colors: ["r": rgb(0xB0605A), "w": rgb(0xB9B6AE)])
     }
 
     private static let upright = Sprite(["..rrr..", ".wrrrw.", "wwrrrww", "wwrrrww", "wwrrrww", ".wrrrw.", "..rrr.."])

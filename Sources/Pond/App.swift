@@ -24,6 +24,9 @@ final class App: NSObject, NSApplicationDelegate {
     private var clickMonitor: Any?
     /// Where the mouse button went down, if that was on the open desktop.
     private var pressed: NSPoint?
+    private var lastPointer: NSPoint?
+    /// Whether the pointer is on the open desktop.
+    private var isPointerFree = false
     private var isClearingMenuBar = false
     /// Whether the system wallpaper is the light one now.
     private var isLight = false
@@ -124,8 +127,14 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func nextFrame() {
         let pointer = NSEvent.mouseLocation
+        // Looking for windows above the desktop is the expensive part, so a resting pointer is not checked again.
+        if pointer != lastPointer {
+            lastPointer = pointer
+            isPointerFree = isDesktop(pointer)
+        }
         for wallpaper in wallpapers where wallpaper.isVisible {
             wallpaper.scene.pointer = wallpaper.pondPoint(pointer)
+            wallpaper.hover(isPointerFree && pressed == nil ? pointer : nil)
             wallpaper.scene.step(1 / Self.framesPerSecond)
             wallpaper.drawPond()
         }
