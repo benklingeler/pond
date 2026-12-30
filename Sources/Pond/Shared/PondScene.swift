@@ -6,7 +6,7 @@ final class PondScene {
         let level: Double, height: Double, length: Double, speed: Double
     }
 
-    static let maxCrumbs = 8
+    private static let maxCrumbs = 8
     private static let maxParticles = 90
 
     let width: Int

@@ -42,7 +42,6 @@ enum DuckKind {
     var asleep: Sprite { isSmall ? Self.smallAsleep : Self.bigAsleep }
     /// Where the head sits on the body, for a duck that looks to the right.
     var headX: Int { isSmall ? 4 : 9 }
-    var headHeight: Int { isSmall ? 4 : 6 }
     var height: Int { isSmall ? 8 : 12 }
 
     private static let bigHead = Sprite([".hhhh..", "hhhhhh.", "hhhkhbb", "hhhhhbb", ".hhhh..", ".nnnn.."])
@@ -193,7 +192,7 @@ final class Duck {
             let nods = mode == .swimming && Int(time * 2.5 + phase) % 2 == 0
             let forward = dips ? 2 : nods ? 1 : 0
             let headLeft = facesRight ? left + kind.headX + forward : left + body.width - kind.headX - kind.head.width - forward
-            canvas.sprite(kind.head, x: headLeft, y: bottom - kind.height + (dips ? kind.headHeight - 1 : 0), flipped: !facesRight, colors: colors)
+            canvas.sprite(kind.head, x: headLeft, y: bottom - kind.height + (dips ? kind.head.height - 1 : 0), flipped: !facesRight, colors: colors)
         }
 
         let above = bottom - kind.height - 8

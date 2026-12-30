@@ -28,7 +28,7 @@ struct Canvas {
         pixels = Array(repeating: 0, count: width * height)
     }
 
-    mutating func clear(_ color: Pixel = 0) {
+    mutating func clear(_ color: Pixel) {
         set(0, pixels.count, color)
     }
 

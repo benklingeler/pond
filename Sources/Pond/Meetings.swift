@@ -4,7 +4,7 @@ import Foundation
 /// Reads start times from the calendars of the Mac. Titles stay out of the wallpaper on purpose.
 final class Meetings: NSObject {
     private let store = EKEventStore()
-    private var events: [(start: Date, end: Date)] = []
+    private var starts: [Date] = []
     private var loaded = Date.distantPast
     var onChange: () -> Void = {}
 
@@ -24,7 +24,7 @@ final class Meetings: NSObject {
     /// The meeting that starts next, or started less than five minutes ago.
     func next(after now: Date) -> Date? {
         if now.timeIntervalSince(loaded) > 900 { load(now) }
-        return events.first { $0.start > now.addingTimeInterval(-300) }?.start
+        return starts.first { $0 > now.addingTimeInterval(-300) }
     }
 
     private func reload() {
@@ -42,14 +42,14 @@ final class Meetings: NSObject {
 
     private func load(_ now: Date) {
         loaded = now
-        guard access == .fullAccess else { return events = [] }
+        guard access == .fullAccess else { return starts = [] }
         let range = store.predicateForEvents(withStart: now.addingTimeInterval(-300), end: now.addingTimeInterval(12 * 3600), calendars: nil)
-        events = store.events(matching: range)
+        starts = store.events(matching: range)
             .filter { event in
                 !event.isAllDay && event.status != .canceled
                     && event.attendees?.first(where: \.isCurrentUser)?.participantStatus != .declined
             }
-            .map { ($0.startDate, $0.endDate) }
-            .sorted { $0.0 < $1.0 }
+            .compactMap(\.startDate)
+            .sorted()
     }
 }

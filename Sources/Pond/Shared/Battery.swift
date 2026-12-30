@@ -1,7 +1,7 @@
 import Foundation
 import IOKit.ps
 
-struct Battery: Equatable {
+struct Battery {
     let percent: Int
     let isDischarging: Bool
 
