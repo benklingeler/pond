@@ -1,0 +1,134 @@
+import CoreGraphics
+import Foundation
+
+typealias Pixel = UInt32
+
+func rgb(_ hex: UInt32) -> Pixel { 0xFF00_0000 | hex }
+
+enum Palette {
+    static let sky = rgb(0x101011)
+    static let backWaves = [rgb(0x131315), rgb(0x161618), rgb(0x19191B)]
+    static let water = rgb(0x1E1E21)
+    static let crest = rgb(0x35353A)
+    static let glint = rgb(0x28282C)
+    static let island = rgb(0x232326)
+    static let tree = rgb(0x1F1F22)
+    static let flakeFar = rgb(0x3B3B3E)
+    static let flakeNear = rgb(0x5C5C60)
+    static let text = rgb(0x7C7C82)
+    static let clock = rgb(0x6A6A70)
+
+    static let amber = rgb(0xD8A24A)
+    static let red = rgb(0xC4605A)
+    static let green = rgb(0x7DA871)
+    static let blue = rgb(0x6F9FC0)
+    static let ice = rgb(0x9CC0CC)
+    static let violet = rgb(0x9A8AC4)
+    static let cloud = rgb(0x8C8C92)
+}
+
+/// A small pixel buffer. The layer that shows it scales it up without smoothing.
+struct Canvas {
+    let width: Int
+    let height: Int
+    private var pixels: [Pixel]
+
+    init(width: Int, height: Int) {
+        self.width = width
+        self.height = height
+        pixels = Array(repeating: 0, count: width * height)
+    }
+
+    mutating func clear(_ color: Pixel = 0) {
+        for i in pixels.indices { pixels[i] = color }
+    }
+
+    mutating func fill(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: Pixel) {
+        let x0 = max(0, x), x1 = min(width, x + w), y0 = max(0, y), y1 = min(height, y + h)
+        guard x0 < x1, y0 < y1 else { return }
+        for row in y0..<y1 {
+            for i in (row * width + x0)..<(row * width + x1) { pixels[i] = color }
+        }
+    }
+
+    mutating func sprite(_ sprite: Sprite, x: Int, y: Int, flipped: Bool = false, colors: [Character: Pixel]) {
+        for dot in sprite.dots {
+            guard let color = colors[dot.key] else { continue }
+            fill(x + (flipped ? sprite.width - 1 - dot.x : dot.x), y + dot.y, 1, 1, color)
+        }
+    }
+
+    mutating func icon(_ icon: Icon, x: Int, y: Int, color: Pixel) {
+        for (row, bits) in icon.rows.enumerated() where bits != 0 {
+            for column in 0..<Icon.size where bits >> (Icon.size - 1 - column) & 1 == 1 {
+                fill(x + column, y + row, 1, 1, color)
+            }
+        }
+    }
+
+    mutating func text(_ string: String, x: Int, y: Int, scale: Int, color: Pixel) {
+        var x = x
+        for character in string {
+            let glyph = PixelFont.glyph(character)
+            for (row, bits) in glyph.rows.enumerated() {
+                for column in 0..<glyph.width where bits >> (glyph.width - 1 - column) & 1 == 1 {
+                    fill(x + column * scale, y + row * scale, scale, scale, color)
+                }
+            }
+            x += (glyph.width + 1) * scale
+        }
+    }
+
+    func image() -> CGImage? {
+        let data = pixels.withUnsafeBytes { Data($0) }
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+}
+
+/// Pixel art written as text, one character per pixel, a dot for nothing.
+struct Sprite {
+    let width: Int
+    let height: Int
+    let dots: [(x: Int, y: Int, key: Character)]
+
+    init(_ rows: [String]) {
+        width = rows.map(\.count).max() ?? 0
+        height = rows.count
+        dots = rows.enumerated().flatMap { y, row in
+            row.enumerated().compactMap { x, key in key == "." ? nil : (x, y, key) }
+        }
+    }
+}
+
+enum PixelFont {
+    static let height = 5
+
+    static func width(_ string: String, scale: Int) -> Int {
+        string.reduce(-scale) { $0 + (glyph($1).width + 1) * scale }
+    }
+
+    static func glyph(_ character: Character) -> (width: Int, rows: [Int]) {
+        glyphs[character] ?? (3, [0, 0, 0, 0, 0])
+    }
+
+    private static let glyphs: [Character: (width: Int, rows: [Int])] = {
+        let narrow: [Character: String] = [
+            "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757",
+            "7": "71111", "8": "75757", "9": "75717", "A": "25755", "B": "65656", "C": "34443", "D": "65556",
+            "E": "74647", "F": "74644", "G": "34553", "H": "55755", "I": "72227", "J": "11152", "K": "55655",
+            "L": "44447", "O": "25552", "P": "65644", "R": "65655", "S": "34216", "T": "72222", "U": "55557",
+            "V": "55552", "X": "55255", "Y": "55222", "Z": "71247", "°": "25200", "-": "00700", "%": "51245",
+        ]
+        var all = narrow.mapValues { (width: 3, rows: $0.compactMap(\.wholeNumberValue)) }
+        all[":"] = (1, [0, 1, 0, 1, 0])
+        all["M"] = (5, [17, 27, 21, 17, 17])
+        all["N"] = (4, [9, 13, 11, 9, 9])
+        all["W"] = (5, [17, 17, 21, 21, 10])
+        return all
+    }()
+}
