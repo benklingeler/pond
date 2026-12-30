@@ -52,8 +52,7 @@ extension InfoPanel {
                 icon: .clock, color: Palette.violet, text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
                 textColor: minutes > 15 ? Palette.text : Palette.amber))
         }
-        // On mains power a full battery is no news.
-        if settings.shows(.battery), let battery, battery.isDischarging || battery.percent <= 20 || saving {
+        if settings.shows(.battery), let battery {
             entries.append(entry(battery, saving: saving))
         } else if saving {
             entries.append(Entry(icon: .leaf, color: Palette.green, text: "", action: .toggleSaver))

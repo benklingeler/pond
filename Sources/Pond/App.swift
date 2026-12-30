@@ -165,7 +165,9 @@ final class App: NSObject, NSApplicationDelegate {
         caresAged = now
         let hour = Calendar.current.component(.hour, from: now)
         wallpapers.forEach { $0.scene.isNight = hour >= 23 || hour < 7 }
+        battery = Battery.read()
         updatePanels()
+        updateMotion()
         saveDucks()
         Task { await refreshWeather() }
     }
