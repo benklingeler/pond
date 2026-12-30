@@ -1,7 +1,7 @@
 import AppKit
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
-/// `Pond --snapshot out.png [snow|rain|clear] [hungry] [sleeping] [feeding] [petting] [saver] [empty]`
+/// `Pond --snapshot out.png [snow|rain|clear] [hungry] [sleeping] [feeding] [petting] [saver] [empty] [laptop]`
 struct Snapshot {
     private let path: String
     private let flags: Set<String>
@@ -13,7 +13,8 @@ struct Snapshot {
     }
 
     func write() {
-        let screen = (width: 2560, height: 1440), pixel = Int(Wallpaper.pixelSize(for: 2560)), inset = 80 / pixel, isEmpty = flags.contains("empty")
+        let screen = flags.contains("laptop") ? (width: 1470, height: 956) : (width: 2560, height: 1440)
+        let pixel = Int(Wallpaper.pixel), inset = 80 / pixel, isEmpty = flags.contains("empty")
         let scene = PondScene(width: screen.width / pixel, height: screen.height / pixel, leftEdge: inset)
         let code = flags.contains("rain") ? 61 : flags.contains("clear") ? 0 : 73
         let weather = Weather(temperature: -3, code: code, isDay: true)
@@ -36,7 +37,7 @@ struct Snapshot {
             now: now, settings: Settings(), weather: isEmpty ? .noTown : .known(weather), meeting: isEmpty ? nil : now.addingTimeInterval(flags.contains("rain") ? 700 : 9000),
             battery: isEmpty ? nil : Battery(percent: flags.contains("rain") ? 14 : 78, isDischarging: true), saving: flags.contains("saver"))
         let info = panel.render().canvas
-        let origin = Wallpaper.panelOrigin(scene: scene, inset: CGFloat(inset), pixel: CGFloat(pixel))
+        let origin = Wallpaper.panelOrigin(scene: scene, inset: inset)
 
         let width = scene.width * pixel, height = scene.height * pixel
         guard let context = CGContext(
@@ -44,7 +45,7 @@ struct Snapshot {
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue), let pond = scene.render().image(), let text = info.image() else { return }
         context.interpolationQuality = .none
         context.draw(pond, in: CGRect(x: 0, y: 0, width: width, height: height))
-        context.draw(text, in: CGRect(x: Int(origin.x), y: height - Int(origin.y) - info.height, width: info.width, height: info.height))
+        context.draw(text, in: CGRect(x: origin.x * pixel, y: height - (origin.y + info.height) * pixel, width: info.width * pixel, height: info.height * pixel))
         guard let image = context.makeImage() else { return }
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }

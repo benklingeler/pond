@@ -40,14 +40,22 @@ struct Canvas {
     }
 
     mutating func clear(_ color: Pixel = 0) {
-        for i in pixels.indices { pixels[i] = color }
+        set(0, pixels.count, color)
     }
 
     mutating func fill(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: Pixel) {
         let x0 = max(0, x), x1 = min(width, x + w), y0 = max(0, y), y1 = min(height, y + h)
         guard x0 < x1, y0 < y1 else { return }
-        for row in y0..<y1 {
-            for i in (row * width + x0)..<(row * width + x1) { pixels[i] = color }
+        if x1 - x0 == width { return set(y0 * width, width * (y1 - y0), color) }
+        for row in y0..<y1 { set(row * width + x0, x1 - x0, color) }
+    }
+
+    private mutating func set(_ start: Int, _ count: Int, _ color: Pixel) {
+        if count < 8 {
+            for i in start..<start + count { pixels[i] = color }
+        } else {
+            var color = color
+            pixels.withUnsafeMutableBufferPointer { memset_pattern4($0.baseAddress! + start, &color, count * MemoryLayout<Pixel>.stride) }
         }
     }
 
@@ -66,26 +74,28 @@ struct Canvas {
         }
     }
 
-    mutating func text(_ string: String, x: Int, y: Int, scale: Int, color: Pixel) {
+    mutating func text(_ string: String, x: Int, y: Int, font: PixelFont = .small, color: Pixel) {
         var x = x
         for character in string {
-            let glyph = PixelFont.glyph(character)
+            let glyph = font.glyph(character)
             for (row, bits) in glyph.rows.enumerated() {
                 for column in 0..<glyph.width where bits >> (glyph.width - 1 - column) & 1 == 1 {
-                    fill(x + column * scale, y + row * scale, scale, scale, color)
+                    fill(x + column, y + row, 1, 1, color)
                 }
             }
-            x += (glyph.width + 1) * scale
+            x += glyph.width + font.spacing
         }
     }
 
-    func image() -> CGImage? {
+    /// In the color space of its screen a picture needs no conversion, which would cost more than drawing it.
+    func image(space: CGColorSpace? = nil, isOpaque: Bool = false) -> CGImage? {
+        let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipFirst : .premultipliedFirst
         let data = pixels.withUnsafeBytes { Data($0) }
         guard let provider = CGDataProvider(data: data as CFData) else { return nil }
         return CGImage(
             width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            space: space ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
             provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }
@@ -105,18 +115,38 @@ struct Sprite {
     }
 }
 
-enum PixelFont {
-    static let height = 5
+/// Text is never scaled, so its pixels are as large as those of the pond.
+struct PixelFont {
+    typealias Glyph = (width: Int, rows: [Int])
 
-    static func width(_ string: String, scale: Int) -> Int {
-        string.reduce(-scale) { $0 + (glyph($1).width + 1) * scale }
-    }
+    let height: Int
+    let spacing: Int
+    private let glyphs: [Character: Glyph]
 
-    static func glyph(_ character: Character) -> (width: Int, rows: [Int]) {
-        glyphs[character] ?? (3, [0, 0, 0, 0, 0])
-    }
+    func width(_ string: String) -> Int { string.reduce(-spacing) { $0 + glyph($1).width + spacing } }
 
-    private static let glyphs: [Character: (width: Int, rows: [Int])] = {
+    func glyph(_ character: Character) -> Glyph { glyphs[character] ?? (3, []) }
+
+    /// The digits of the clock, 16 rows each, written as one letter per row.
+    static let large: PixelFont = {
+        let rows: [Character: Int] = [
+            "a": 0b001111100, "b": 0b011111110, "c": 0b110000011, "d": 0b000000011, "e": 0b110000000, "f": 0b111111111,
+            "g": 0b001111110, "j": 0b001111000, "k": 0b000011000, "m": 0b000000110, "n": 0b000001100, "o": 0b000110000,
+            "p": 0b001100000, "q": 0b011000000, "r": 0b011111111, "s": 0b001111111, "t": 0b111111110, "u": 0b111111100,
+        ]
+        let digits: [Character: String] = [
+            "0": "abccccccccccccba", "1": "kjjkkkkkkkkkkkgg", "2": "abcddddmnkopqeff", "3": "abcdddggdddddcba",
+            "4": "cccccccffddddddd", "5": "ffeeeeutdddddcba", "6": "abceeeutccccccba", "7": "ffdddmmnnkkkkkkk",
+            "8": "abccccbbccccccba", "9": "abccccccrsdddcba",
+        ]
+        var glyphs = digits.mapValues { digit in (width: 9, rows: digit.map { rows[$0] ?? 0 }) }
+        glyphs[":"] = (2, [0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3])
+        return PixelFont(height: 16, spacing: 2, glyphs: glyphs)
+    }()
+
+    static let small = PixelFont(height: 5, spacing: 1, glyphs: smallGlyphs)
+
+    private static let smallGlyphs: [Character: Glyph] = {
         let narrow: [Character: String] = [
             "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757",
             "7": "71111", "8": "75757", "9": "75717", "A": "25755", "B": "65656", "C": "34443", "D": "65556",

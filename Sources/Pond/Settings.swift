@@ -8,6 +8,16 @@ final class Settings {
 
     enum Saver: String, CaseIterable {
         case automatic = "Automatic on battery", on = "On", off = "Off"
+
+        /// The word on the wallpaper, where a click moves on to the next mode.
+        var short: String { self == .automatic ? "AUTO" : rawValue.uppercased() }
+        var next: Saver {
+            switch self {
+            case .automatic: .on
+            case .on: .off
+            case .off: .automatic
+            }
+        }
     }
 
     private let store = UserDefaults.standard

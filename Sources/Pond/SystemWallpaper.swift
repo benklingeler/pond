@@ -3,6 +3,7 @@ import AppKit
 /// macOS tints the menu bar to match its own wallpaper, not the window of Pond above it. So while Pond runs, the system
 /// wallpaper is a plain picture in the color of the sky. Quitting puts the earlier pictures back.
 /// macOS lets an app do this only for the space that is showing, so it is repeated when the space changes.
+/// macOS does not notice a new picture while a window covers it, see `App.clearMenuBar`.
 enum SystemWallpaper {
     private static let store = UserDefaults.standard
     private static let key = "earlierWallpapers"

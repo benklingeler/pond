@@ -23,6 +23,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var weatherLoaded = Date.distantPast
     private var statusMenu: StatusMenu?
     private var clickMonitor: Any?
+    private var isClearingMenuBar = false
 
     var isSaving: Bool {
         switch settings.saver {
@@ -83,6 +84,24 @@ final class App: NSObject, NSApplicationDelegate {
         applyWeather()
         updatePanels()
         wallpapers.forEach { $0.drawPond() }
+        clearMenuBar()
+    }
+
+    /// macOS keeps a light fade behind the menu bar if the wallpaper turned dark while Pond covered it. So Pond steps
+    /// aside until macOS has seen the dark one, which usually takes a few tenths of a second.
+    private func clearMenuBar() {
+        guard !isClearingMenuBar else { return }
+        isClearingMenuBar = true
+        wallpapers.forEach { $0.stepAside() }
+        Task {
+            for wait in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(300))
+                if wait > 0, statusMenu?.isMenuBarDark == true { break }
+            }
+            wallpapers.forEach { $0.appear() }
+            isClearingMenuBar = false
+            updateMotion()
+        }
     }
 
     // MARK: Motion
@@ -120,7 +139,7 @@ final class App: NSObject, NSApplicationDelegate {
         if let action = wallpaper.panelAction(at: point) {
             switch action {
             case .setTown: askForTown()
-            case .toggleSaver: toggleSaver()
+            case .nextSaver: setSaver(settings.saver.next)
             }
         } else if let spot = wallpaper.pondPoint(point) {
             wakeDucks()
@@ -258,8 +277,6 @@ final class App: NSObject, NSApplicationDelegate {
         wallpapers.forEach { $0.scene.feedAll() }
     }
 
-    func toggleSaver() { setSaver(isSaving ? .off : .on) }
-
     func setSaver(_ saver: Settings.Saver) {
         settings.saver = saver
         awakeUntil = .distantPast
@@ -294,7 +311,13 @@ final class App: NSObject, NSApplicationDelegate {
         updateMotion()
     }
 
-    @objc private func spaceChanged() { SystemWallpaper.cover() }
+    @objc private func spaceChanged() {
+        SystemWallpaper.cover()
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            if statusMenu?.isMenuBarDark == false { clearMenuBar() }
+        }
+    }
 
     @objc private func visibilityChanged() { updateMotion() }
 

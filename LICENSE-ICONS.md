@@ -1,7 +1,8 @@
 # Icons
 
 The info icons are [Pixelarticons](https://github.com/halfmage/pixelarticons) by Gerrit Halfmann, taken from
-[icons-d2](https://icons.d2studio.dev) and stored as bitmaps. The rain icon is their cloud with drops added.
+[icons-d2](https://icons.d2studio.dev) and stored as bitmaps at half size. The sun, cloud with sun, snowflake and clock
+are redrawn for that size, and the rain icon is their cloud with drops added.
 
 MIT License
 

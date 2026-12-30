@@ -11,6 +11,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private unowned let app: App
 
+    /// Whether macOS draws the menu bar for a dark wallpaper. Otherwise a light fade lies behind it.
+    var isMenuBarDark: Bool { item.button?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .aqua }
+
     init(app: App) {
         self.app = app
         super.init()
@@ -28,9 +31,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 command("\(count)", checked: app.duckCount == count) { app.setDuckCount(count) }
             }),
             .separator(),
-            submenu("Battery saver", Settings.Saver.allCases.map { saver in
-                command(saver.rawValue, checked: app.settings.saver == saver) { app.setSaver(saver) }
-            }),
+            .sectionHeader(title: "Battery saver"),
+        ]
+        menu.items += Settings.Saver.allCases.map { saver in
+            command(saver.rawValue, checked: app.settings.saver == saver) { app.setSaver(saver) }
+        }
+        menu.items += [
+            .separator(),
             submenu("Show", Settings.Info.allCases.map { info in
                 command(info.rawValue, checked: app.settings.shows(info)) { app.toggle(info) }
             }),

@@ -164,7 +164,7 @@ final class Duck {
         if mode == .sleeping {
             canvas.sprite(kind.asleep, x: left, y: bottom - kind.asleep.height, flipped: !facesRight, colors: colors)
             let rise = (time * 0.35 + phase).truncatingRemainder(dividingBy: 1)
-            canvas.text("Z", x: left + body.width + Int(rise * 3), y: bottom - kind.asleep.height - 4 - Int(rise * 6), scale: 1, color: Palette.flakeFar)
+            canvas.text("Z", x: left + body.width + Int(rise * 3), y: bottom - kind.asleep.height - 4 - Int(rise * 6), color: Palette.flakeFar)
         } else {
             canvas.sprite(body, x: left, y: bottom - body.height, flipped: !facesRight, colors: colors)
             let dips = mode == .eating && Int(time * 3) % 2 == 0

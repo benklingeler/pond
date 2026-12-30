@@ -1,8 +1,8 @@
 import Foundation
 
-/// Clock and info line, one pixel per point. Equal panels look the same, so nothing is drawn while nothing changes.
+/// Clock and info line, in pond pixels. Equal panels look the same, so nothing is drawn while nothing changes.
 struct InfoPanel: Equatable {
-    enum Action { case setTown, toggleSaver }
+    enum Action { case setTown, nextSaver }
 
     struct Entry: Equatable {
         let icon: Icon
@@ -15,23 +15,21 @@ struct InfoPanel: Equatable {
     var clock: String
     var entries: [Entry]
 
-    private static let clockScale = 10, textScale = 3, iconGap = 7, entryGap = 26, lineGap = 16
-    static let height = PixelFont.height * clockScale + lineGap + Icon.size
+    private static let iconGap = 4, entryGap = 14, lineGap = 11
+    static let height = PixelFont.large.height + lineGap + Icon.size
 
-    private static func width(_ entry: Entry) -> Int {
-        Icon.size + (entry.text.isEmpty ? 0 : iconGap + PixelFont.width(entry.text, scale: textScale))
-    }
+    private static func width(_ entry: Entry) -> Int { Icon.size + iconGap + PixelFont.small.width(entry.text) }
 
     func render() -> (canvas: Canvas, areas: [(x: Range<Int>, action: Action)]) {
         let line = entries.reduce(0) { $0 + Self.width($1) + Self.entryGap }
-        var canvas = Canvas(width: max(line, PixelFont.width(clock, scale: Self.clockScale)), height: Self.height)
-        canvas.text(clock, x: 0, y: 0, scale: Self.clockScale, color: Palette.clock)
+        var canvas = Canvas(width: max(line, PixelFont.large.width(clock)), height: Self.height)
+        canvas.text(clock, x: 0, y: 0, font: .large, color: Palette.clock)
 
         var x = 0, areas: [(x: Range<Int>, action: Action)] = []
         let y = Self.height - Icon.size
         for entry in entries {
             canvas.icon(entry.icon, x: x, y: y, color: entry.color)
-            canvas.text(entry.text, x: x + Icon.size + Self.iconGap, y: y + (Icon.size - PixelFont.height * Self.textScale + 1) / 2, scale: Self.textScale, color: entry.textColor)
+            canvas.text(entry.text, x: x + Icon.size + Self.iconGap, y: y + (Icon.size - PixelFont.small.height) / 2, color: entry.textColor)
             if let action = entry.action { areas.append((x..<x + Self.width(entry), action)) }
             x += Self.width(entry) + Self.entryGap
         }
@@ -52,11 +50,8 @@ extension InfoPanel {
                 icon: .clock, color: Palette.violet, text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
                 textColor: minutes > 15 ? Palette.text : Palette.amber))
         }
-        if settings.shows(.battery), let battery {
-            entries.append(entry(battery, saving: saving))
-        } else if saving {
-            entries.append(Entry(icon: .leaf, color: Palette.green, text: "", action: .toggleSaver))
-        }
+        if settings.shows(.battery), let battery { entries.append(entry(battery)) }
+        entries.append(Entry(icon: .leaf, color: saving ? Palette.green : Palette.flakeNear, text: "SAVER \(settings.saver.short)", action: .nextSaver))
         return InfoPanel(clock: timeFormat.string(from: now), entries: entries)
     }
 
@@ -68,9 +63,9 @@ extension InfoPanel {
         }
     }
 
-    private static func entry(_ battery: Battery, saving: Bool) -> Entry {
-        let icon: Icon = saving ? .leaf : battery.percent <= 20 ? .batteryLow : battery.percent <= 70 ? .batteryMedium : .batteryFull
-        return Entry(icon: icon, color: battery.percent <= 20 ? Palette.red : Palette.green, text: "\(battery.percent)%", action: .toggleSaver)
+    private static func entry(_ battery: Battery) -> Entry {
+        let icon: Icon = battery.percent <= 20 ? .batteryLow : battery.percent <= 70 ? .batteryMedium : .batteryFull
+        return Entry(icon: icon, color: battery.percent <= 20 ? Palette.red : Palette.green, text: "\(battery.percent)%")
     }
 
     private static func format(_ pattern: String) -> DateFormatter {
