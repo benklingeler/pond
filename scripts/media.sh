@@ -5,6 +5,13 @@ cd "$(dirname "$0")/.."
 
 out=.build/demo
 mkdir -p "$out" brand docs/media
+
+# The settings window is in the app, so the app draws it.
+scripts/build.sh
+for theme in light dark; do
+  .build/Pond.app/Contents/MacOS/Pond --snapshot "docs/media/settings-$theme.png" settings more "$theme"
+done
+
 swiftc -O -wmo -swift-version 6 -default-isolation MainActor -target arm64-apple-macosx15.0 -module-name Demo \
   -o "$out/demo" Sources/Pond/Shared/*.swift demo/*.swift
 

@@ -89,6 +89,15 @@ The pond also notices the pointer: reeds bend away, the water ripples, fish come
 
 The duck in the menu bar feeds the ducks, kicks the ball, pauses the pond and opens the settings. Set your town there first: without it, Pond guesses the sun from your time zone and shows no weather.
 
+### Settings
+
+A small pond on top of the window shows every change at once. You choose the number of ducks, the time of day and the weather, either real or always the same, how strong the colors are, and what the info line shows. Under **More** are 12 or 24 hours, °C or °F, the size of the pixels, the displays that show the pond, the battery saver and the start at login.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/settings-dark.png">
+  <img src="docs/media/settings-light.png" width="460" alt="The settings window: a small pond on top, then the town, ducks, ball, time of day, weather and colors, the parts of the info line, and more options below">
+</picture>
+
 ## Privacy
 
 Pond has no account and collects nothing. The name and the rounded position of your town go to [Open-Meteo](https://open-meteo.com) for the weather. Calendar and battery are read on your Mac and stay there. Pond asks for the calendar only to show when your next meeting starts, and you can refuse.
