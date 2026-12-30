@@ -59,13 +59,7 @@ final class Settings {
     var skyMode: SkyMode { didSet { save("sky", skyMode.rawValue) } }
     var tint: Tint { didSet { save("tint", tint.rawValue) } }
     var pixelSize: PixelSize { didSet { save("pixel", pixelSize.rawValue) } }
-    /// Versions before 0.3 know only `weatherInSky`, so it stays in step.
-    var skyWeather: SkyWeather {
-        didSet {
-            save("skyWeather", skyWeather.rawValue)
-            save("weatherInSky", skyWeather == .real)
-        }
-    }
+    var skyWeather: SkyWeather { didSet { save("skyWeather", skyWeather.rawValue) } }
     var temperatureUnit: TemperatureUnit { didSet { save("temperatureUnit", temperatureUnit.rawValue) } }
     var hourCycle: HourCycle { didSet { save("hourCycle", hourCycle.rawValue) } }
     var displays: Displays { didSet { save("displays", displays.rawValue) } }
@@ -86,7 +80,7 @@ final class Settings {
         skyMode = (values["sky"] as? String).flatMap(SkyMode.init) ?? .real
         tint = (values["tint"] as? String).flatMap(Tint.init) ?? .slight
         pixelSize = (values["pixel"] as? Int).flatMap(PixelSize.init) ?? .medium
-        skyWeather = (values["skyWeather"] as? String).flatMap(SkyWeather.init) ?? (values["weatherInSky"] as? Bool == false ? .clear : .real)
+        skyWeather = (values["skyWeather"] as? String).flatMap(SkyWeather.init) ?? .real
         temperatureUnit = (values["temperatureUnit"] as? String).flatMap(TemperatureUnit.init) ?? .celsius
         hourCycle = (values["hourCycle"] as? Int).flatMap(HourCycle.init) ?? .full
         displays = (values["displays"] as? String).flatMap(Displays.init) ?? .all
@@ -94,7 +88,7 @@ final class Settings {
         hidden = Set((values["hidden"] as? [String] ?? []).compactMap(Info.init))
         town = decoded(Town.self, "town")
         weather = decoded(Weather.self, "weather")
-        duckCount = values["duckCount"] as? Int ?? decoded([DuckCare].self, "ducks")?.count ?? 3
+        duckCount = values["duckCount"] as? Int ?? 3
     }
 
     /// What a new user starts with, taken from the Mac. The defaults above are for users of versions without these settings.
