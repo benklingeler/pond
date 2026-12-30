@@ -7,6 +7,8 @@ the battery. It lies below the desktop icons.
 - The duck in the menu bar has everything else: number of ducks, battery saver, town, start at login.
 - The battery saver shows a still picture that changes once a minute. A click wakes the ducks for 20 seconds. By
   default it turns on when the Mac runs on battery. A click on the battery icon in the wallpaper switches it too.
+- While Pond runs, the system wallpaper is a plain dark picture, because macOS tints the menu bar to match it. Quit
+  from the duck menu puts your picture back on the spaces that are showing. The others need it set by hand.
 - Nothing is drawn while windows cover the whole desktop.
 
 ## Install

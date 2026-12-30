@@ -47,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         center.addObserver(self, selector: #selector(powerChanged), name: .NSProcessInfoPowerStateDidChange, object: nil)
         workspace.addObserver(self, selector: #selector(wokeUp), name: NSWorkspace.didWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         watchBattery()
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in self?.clicked() }
 
@@ -56,7 +57,10 @@ final class App: NSObject, NSApplicationDelegate {
         updateMotion()
     }
 
-    func applicationWillTerminate(_ notification: Notification) { saveDucks() }
+    func applicationWillTerminate(_ notification: Notification) {
+        saveDucks()
+        SystemWallpaper.restore()
+    }
 
     private func watchBattery() {
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -71,6 +75,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func buildWallpapers() {
+        SystemWallpaper.cover()
         wallpapers.forEach { $0.close() }
         wallpapers = NSScreen.screens.map(Wallpaper.init)
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
@@ -286,6 +291,8 @@ final class App: NSObject, NSApplicationDelegate {
         buildWallpapers()
         updateMotion()
     }
+
+    @objc private func spaceChanged() { SystemWallpaper.cover() }
 
     @objc private func visibilityChanged() { updateMotion() }
 

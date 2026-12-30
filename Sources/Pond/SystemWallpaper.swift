@@ -1,0 +1,50 @@
+import AppKit
+
+/// macOS tints the menu bar to match its own wallpaper, not the window of Pond above it. So while Pond runs, the system
+/// wallpaper is a plain picture in the color of the sky. Quitting puts the earlier pictures back.
+/// macOS lets an app do this only for the space that is showing, so it is repeated when the space changes.
+enum SystemWallpaper {
+    private static let store = UserDefaults.standard
+    private static let key = "earlierWallpapers"
+    private static let file = URL.applicationSupportDirectory.appending(path: "Pond/sky.png")
+
+    static func cover() {
+        guard let picture = plainPicture() else { return }
+        for screen in NSScreen.screens {
+            let current = NSWorkspace.shared.desktopImageURL(for: screen)
+            guard current?.standardizedFileURL != picture.standardizedFileURL else { continue }
+            if let current { remember(current, for: screen) }
+            try? NSWorkspace.shared.setDesktopImageURL(picture, for: screen, options: [:])
+        }
+    }
+
+    static func restore() {
+        let earlier = store.dictionary(forKey: key) as? [String: String] ?? [:]
+        for screen in NSScreen.screens {
+            guard let path = earlier[screen.localizedName], FileManager.default.fileExists(atPath: path) else { continue }
+            try? NSWorkspace.shared.setDesktopImageURL(URL(filePath: path), for: screen, options: [
+                .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true,
+            ])
+        }
+    }
+
+    private static func remember(_ url: URL, for screen: NSScreen) {
+        var earlier = store.dictionary(forKey: key) ?? [:]
+        earlier[screen.localizedName] = url.path(percentEncoded: false)
+        store.set(earlier, forKey: key)
+    }
+
+    private static func plainPicture() -> URL? {
+        if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) { return file }
+        var canvas = Canvas(width: 256, height: 256)
+        canvas.clear(Palette.sky)
+        guard let data = canvas.image().flatMap({ NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }) else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: file)
+            return file
+        } catch {
+            return nil
+        }
+    }
+}
