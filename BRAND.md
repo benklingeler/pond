@@ -33,8 +33,8 @@ A mallard in front of the moon, 32 pixels wide, on a flat tile of Night. The duc
 | Night | `#101011` | Backgrounds, the icon tile |
 | Moonlight | `#C9C9CC` | The name and text on Night |
 | Moon | `#5B5C64` | The moon in the icon |
-| Water | `#1B252E` | The pond at night |
-| Crest | `#4A5966` | The edge of the water |
+| Water | `#1B252E` | The water in the icon |
+| Crest | `#4A5966` | The edge of the water in the icon |
 | Mallard | `#4F7A5F` | The head of the duck |
 | Beak | `#D8A24A` | The one accent |
 | Day | `#C6D0D8` | The sky by day |
@@ -49,7 +49,7 @@ In the pond and in pictures only the two pixel fonts of `Sources/Pond/Shared/Can
 
 - One pixel grid for a whole picture. Ducks, letters and icons are never scaled against each other, turned or smoothed.
 - Enlarge pictures only by whole numbers and without smoothing.
-- The upper half stays empty except for the sky. The name stands on the left, where the clock is in the app.
+- The upper half holds only the sky, the mountains and the name, which stands on the left.
 
 ## Words
 

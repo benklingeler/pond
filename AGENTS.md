@@ -18,7 +18,7 @@ An animated pixel wallpaper with a menu bar item, and a screen saver, for macOS.
 ## Structure
 
 - `Sources/Pond/Shared`: everything that the app and the screen saver share. `PondScene.swift` holds the pond, `Tones.swift` its colors, `SkyLight.swift` sun and moon, `Settings.swift` what is saved.
-- `Sources/Pond`: only the app. `App.swift` has timers, clicks and weather, `Wallpaper.swift` the window below the icons, `SystemWallpaper.swift` the plain picture behind it.
+- `Sources/Pond`: only the app. `App.swift` has timers, clicks and weather, `Wallpaper.swift` the window below the icons, `SystemWallpaper.swift` the plain picture behind it, `SettingsWindow.swift` the window for what `Settings.swift` saves.
 - `Sources/PondSaver`: the screen saver. `scripts/build-saver.sh` calls the compiler for it, because the package manager can't make such a bundle.
 - `demo`: draws pictures with the code in `Sources/Pond/Shared`. `SpeedRun.swift` is the day in 30 seconds, `Stills.swift` the sheets, `Brand.swift` icon and banner. [BRAND.md](BRAND.md) has the rules.
 - `Tests/smoke.swift`: the smoke test.

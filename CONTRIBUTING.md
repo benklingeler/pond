@@ -19,7 +19,7 @@ The setup turns on two Git hooks. One checks the commit message, the other looks
 scripts/check.sh
 ```
 
-This checks the format, the documents and the scripts, builds the app and the screen saver, and lets both draw without a window. `scripts/test.sh` runs only the build and the test, and `scripts/format.sh` fixes the format.
+This checks the format, the documents and, if [ShellCheck](https://www.shellcheck.net) is installed, the scripts. Then it builds the app and the screen saver, and lets both draw without a window. `scripts/test.sh` runs only the build and the test, and `scripts/format.sh` fixes the format.
 
 The formatter comes with Swift, so its version matters. `.swift-version` names the one that the checks use.
 
