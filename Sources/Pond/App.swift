@@ -34,6 +34,10 @@ final class App: NSObject, NSApplicationDelegate {
     // MARK: Start
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The ducks are saved at every start, so without them this is the first one.
+        if UserDefaults.standard.data(forKey: "ducks") == nil {
+            for (key, value) in Settings.firstValues(for: .current) { UserDefaults.standard.set(value, forKey: key) }
+        }
         settings = Settings(values: UserDefaults.standard.dictionaryRepresentation()) { [weak self] key, value in
             UserDefaults.standard.set(value, forKey: key)
             self?.settingChanged(key)
@@ -56,7 +60,10 @@ final class App: NSObject, NSApplicationDelegate {
             if event.type == .leftMouseDown { self?.mousePressed() } else { self?.mouseReleased() }
         }
 
-        meetings.onChange = { [weak self] in self?.updatePanels() }
+        meetings.onChange = { [weak self] in
+            self?.updatePanels()
+            self?.settingsWindow?.readMac()
+        }
         if settings.shows(.meeting), meetings.access == .notDetermined { meetings.requestAccess() }
         minutePassed()
         updateMotion()
@@ -79,11 +86,20 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The first screen is the one with the menu bar.
+    private var pondScreens: [NSScreen] { settings.displays == .all ? NSScreen.screens : Array(NSScreen.screens.prefix(1)) }
+
+    private func coverSystemWallpaper() {
+        let screens = pondScreens
+        SystemWallpaper.cover(screens, isLight: isLight)
+        SystemWallpaper.uncover(NSScreen.screens.filter { !screens.contains($0) })
+    }
+
     private func buildWallpapers() {
         isLight = settings.light(now: .now).isLight
-        SystemWallpaper.cover(isLight: isLight)
+        coverSystemWallpaper()
         wallpapers.forEach { $0.close() }
-        wallpapers = NSScreen.screens.map { Wallpaper(screen: $0, pixel: CGFloat(settings.pixelSize.rawValue)) }
+        wallpapers = pondScreens.map { Wallpaper(screen: $0, pixel: CGFloat(settings.pixelSize.rawValue)) }
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
         if settings.isSaving { wallpapers.forEach { $0.scene.sleepAll() } }
         refresh()
@@ -217,7 +233,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanels()
         if settings.light(now: .now).isLight != isLight {
             isLight.toggle()
-            SystemWallpaper.cover(isLight: isLight)
+            coverSystemWallpaper()
             clearMenuBar()
         }
     }
@@ -235,7 +251,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     /// Asks every 30 minutes, or every 5 minutes after a failure.
     private func refreshWeather() async {
-        guard settings.shows(.weather) || settings.showsWeatherInSky, let town = settings.town else { return }
+        guard settings.needsWeather, let town = settings.town else { return }
         let isFresh = settings.weather.map { Date.now.timeIntervalSince($0.loaded) < 1800 } ?? false
         guard !isFresh, Date.now.timeIntervalSince(weatherChecked) >= 290 else { return }
         weatherChecked = .now
@@ -245,23 +261,29 @@ final class App: NSObject, NSApplicationDelegate {
     /// Returns what went wrong, or nil.
     func setTown(_ name: String) async -> String? {
         do {
-            guard let town = try await OpenMeteo.find(name) else { return "No town called \(name). Check the spelling or try the next larger town." }
+            guard let town = try await OpenMeteo.find(name) else { return Self.unknownTown(name) }
             settings.weather = nil
             settings.town = town
             weatherChecked = .distantPast
             await refreshWeather()
             return nil
         } catch {
-            return "The weather service did not answer. Check your connection and try again."
+            return Self.noAnswer
         }
     }
+
+    static func unknownTown(_ name: String) -> String { "No town called \(name). Check the spelling or try the next larger town." }
+    static let noAnswer = "The weather service did not answer. Check your connection and try again."
 
     // MARK: Settings and menu commands
 
     private func settingChanged(_ key: String) {
         switch key {
-        case "ducks", "ducksSaved", "savesOnBattery": return
-        case "pixel": return buildWallpapers()
+        case "ducks", "ducksSaved": return
+        case "savesOnBattery":
+            if settings.savesOnBattery, settings.isSaving != isOnBattery { settings.isSaving = isOnBattery }
+            return
+        case "pixel", "displays": return buildWallpapers()
         case "duckCount":
             cares = cares.prefix(settings.duckCount) + (0..<max(0, settings.duckCount - cares.count)).map { _ in DuckCare() }
             saveDucks()
@@ -278,7 +300,7 @@ final class App: NSObject, NSApplicationDelegate {
         default: break
         }
         refresh()
-        if ["hidden", "weatherInSky"].contains(key) { Task { await refreshWeather() } }
+        if ["hidden", "skyWeather"].contains(key) { Task { await refreshWeather() } }
     }
 
     func feedDucks() {
@@ -307,10 +329,11 @@ final class App: NSObject, NSApplicationDelegate {
     @objc private func screensChanged() {
         buildWallpapers()
         updateMotion()
+        settingsWindow?.readMac()
     }
 
     @objc private func spaceChanged() {
-        SystemWallpaper.cover(isLight: isLight)
+        coverSystemWallpaper()
         Task {
             try? await Task.sleep(for: .seconds(1))
             if statusMenu?.isMenuBarDark == isLight { clearMenuBar() }

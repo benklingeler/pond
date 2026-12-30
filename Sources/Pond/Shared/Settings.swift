@@ -10,6 +10,30 @@ final class Settings {
 
     enum SkyMode: String, CaseIterable {
         case real = "Follows the real sun", day = "Always day", night = "Always night"
+
+        var label: String { self == .real ? "Real sun" : self == .day ? "Day" : "Night" }
+    }
+
+    enum SkyWeather: String, CaseIterable {
+        case real = "Real", clear = "Clear", rain = "Rain", snow = "Snow"
+    }
+
+    enum TemperatureUnit: String, CaseIterable {
+        case celsius = "°C", fahrenheit = "°F"
+
+        func text(_ celsius: Double) -> String { "\(Int((self == .celsius ? celsius : celsius * 9 / 5 + 32).rounded()))°" }
+    }
+
+    enum HourCycle: Int, CaseIterable {
+        case full = 24, half = 12
+    }
+
+    enum Displays: String, CaseIterable {
+        case all = "All displays", main = "Main display"
+    }
+
+    enum Saver: String, CaseIterable {
+        case never = "Never", withoutCharger = "Without the charger", always = "Always"
     }
 
     enum Tint: String, CaseIterable {
@@ -35,7 +59,16 @@ final class Settings {
     var skyMode: SkyMode { didSet { save("sky", skyMode.rawValue) } }
     var tint: Tint { didSet { save("tint", tint.rawValue) } }
     var pixelSize: PixelSize { didSet { save("pixel", pixelSize.rawValue) } }
-    var showsWeatherInSky: Bool { didSet { save("weatherInSky", showsWeatherInSky) } }
+    /// Versions before 0.3 know only `weatherInSky`, so it stays in step.
+    var skyWeather: SkyWeather {
+        didSet {
+            save("skyWeather", skyWeather.rawValue)
+            save("weatherInSky", skyWeather == .real)
+        }
+    }
+    var temperatureUnit: TemperatureUnit { didSet { save("temperatureUnit", temperatureUnit.rawValue) } }
+    var hourCycle: HourCycle { didSet { save("hourCycle", hourCycle.rawValue) } }
+    var displays: Displays { didSet { save("displays", displays.rawValue) } }
     var hasBall: Bool { didSet { save("ball", hasBall) } }
     var duckCount: Int { didSet { save("duckCount", duckCount) } }
     var hidden: Set<Info> { didSet { save("hidden", hidden.map(\.rawValue).sorted()) } }
@@ -53,7 +86,10 @@ final class Settings {
         skyMode = (values["sky"] as? String).flatMap(SkyMode.init) ?? .real
         tint = (values["tint"] as? String).flatMap(Tint.init) ?? .slight
         pixelSize = (values["pixel"] as? Int).flatMap(PixelSize.init) ?? .medium
-        showsWeatherInSky = values["weatherInSky"] as? Bool ?? true
+        skyWeather = (values["skyWeather"] as? String).flatMap(SkyWeather.init) ?? (values["weatherInSky"] as? Bool == false ? .clear : .real)
+        temperatureUnit = (values["temperatureUnit"] as? String).flatMap(TemperatureUnit.init) ?? .celsius
+        hourCycle = (values["hourCycle"] as? Int).flatMap(HourCycle.init) ?? .full
+        displays = (values["displays"] as? String).flatMap(Displays.init) ?? .all
         hasBall = values["ball"] as? Bool ?? true
         hidden = Set((values["hidden"] as? [String] ?? []).compactMap(Info.init))
         town = decoded(Town.self, "town")
@@ -61,7 +97,25 @@ final class Settings {
         duckCount = values["duckCount"] as? Int ?? decoded([DuckCare].self, "ducks")?.count ?? 3
     }
 
+    /// What a new user starts with, taken from the Mac. The defaults above are for users of versions without these settings.
+    static func firstValues(for locale: Locale) -> [String: Any] {
+        let unit: TemperatureUnit = UnitTemperature(forLocale: locale) == .fahrenheit ? .fahrenheit : .celsius
+        let hours: HourCycle = [.oneToTwelve, .zeroToEleven].contains(locale.hourCycle) ? .half : .full
+        return ["temperatureUnit": unit.rawValue, "hourCycle": hours.rawValue]
+    }
+
     func shows(_ info: Info) -> Bool { !hidden.contains(info) }
+
+    var needsWeather: Bool { shows(.weather) || skyWeather == .real }
+
+    /// The two saver settings as one choice. A click on the battery still changes `isSaving` alone.
+    var saver: Saver {
+        get { savesOnBattery ? .withoutCharger : isSaving ? .always : .never }
+        set {
+            savesOnBattery = newValue == .withoutCharger
+            if newValue != .withoutCharger { isSaving = newValue == .always }
+        }
+    }
 
     func weatherState(now: Date) -> WeatherState { WeatherState(town: town, weather: weather, now: now) }
 
@@ -93,10 +147,11 @@ extension PondScene {
         light = settings.light(now: now)
         tint = settings.tint.amount
         setBall(settings.hasBall)
-        if settings.showsWeatherInSky, case .known(let weather) = settings.weatherState(now: now) {
-            setWeather(falling: weather.falling, clouds: weather.clouds)
-        } else {
-            setWeather(falling: .nothing, clouds: 0)
+        switch (settings.skyWeather, settings.weatherState(now: now)) {
+        case (.real, .known(let weather)): setWeather(falling: weather.falling, clouds: weather.clouds)
+        case (.real, _), (.clear, _): setWeather(falling: .nothing, clouds: 0)
+        case (.rain, _): setWeather(falling: .rain, clouds: 5)
+        case (.snow, _): setWeather(falling: .snow, clouds: 5)
         }
         let hour = Calendar.current.component(.hour, from: now)
         isNight = hour >= 23 || hour < 7

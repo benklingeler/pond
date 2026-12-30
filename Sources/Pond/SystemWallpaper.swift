@@ -9,24 +9,33 @@ enum SystemWallpaper {
     private static let key = "earlierWallpapers"
     private static let folder = URL.applicationSupportDirectory.appending(path: "Pond", directoryHint: .isDirectory)
 
-    static func cover(isLight: Bool) {
+    static func cover(_ screens: [NSScreen], isLight: Bool) {
         guard let picture = plainPicture(isLight ? Tones.daySky : Tones.nightSky) else { return }
-        for screen in NSScreen.screens {
+        for screen in screens {
             let current = NSWorkspace.shared.desktopImageURL(for: screen)
             guard current?.standardizedFileURL != picture.standardizedFileURL else { continue }
-            if let current, current.deletingLastPathComponent().standardizedFileURL.path() != folder.standardizedFileURL.path() { remember(current, for: screen) }
+            if let current, !isPlain(current) { remember(current, for: screen) }
             try? NSWorkspace.shared.setDesktopImageURL(picture, for: screen, options: [:])
         }
     }
 
-    static func restore() {
+    /// For screens without a pond. A picture that is not from Pond stays.
+    static func uncover(_ screens: [NSScreen]) {
+        restore(screens.filter { NSWorkspace.shared.desktopImageURL(for: $0).map(isPlain) ?? false })
+    }
+
+    static func restore(_ screens: [NSScreen] = NSScreen.screens) {
         let earlier = store.dictionary(forKey: key) as? [String: String] ?? [:]
-        for screen in NSScreen.screens {
+        for screen in screens {
             guard let path = earlier[screen.localizedName], FileManager.default.fileExists(atPath: path) else { continue }
             try? NSWorkspace.shared.setDesktopImageURL(URL(filePath: path), for: screen, options: [
                 .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true,
             ])
         }
+    }
+
+    private static func isPlain(_ picture: URL) -> Bool {
+        picture.deletingLastPathComponent().standardizedFileURL.path() == folder.standardizedFileURL.path()
     }
 
     private static func remember(_ url: URL, for screen: NSScreen) {

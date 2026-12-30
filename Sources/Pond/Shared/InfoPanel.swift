@@ -47,26 +47,29 @@ struct InfoPanel: Equatable {
 
 extension InfoPanel {
     static func make(now: Date, settings: Settings, meeting: Date?, battery: Battery?, tones: Tones) -> InfoPanel {
+        let isHalfDay = settings.hourCycle == .half
         var entries: [Entry] = []
-        if settings.shows(.weather) { entries.append(entry(settings.weatherState(now: now), tones)) }
+        if settings.shows(.weather) { entries.append(entry(settings.weatherState(now: now), unit: settings.temperatureUnit, tones)) }
         if settings.shows(.date) {
             entries.append(Entry(icon: .calendar, color: tones.icon(Palette.red), text: dateFormat.string(from: now).uppercased(), textColor: tones.text))
         }
         if settings.shows(.meeting), let meeting {
             let minutes = Int((meeting.timeIntervalSince(now) / 60).rounded(.up))
+            let start = (isHalfDay ? halfDayMeetingFormat : timeFormat).string(from: meeting).uppercased()
             entries.append(Entry(
-                icon: .clock, color: tones.icon(Palette.violet), text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
+                icon: .clock, color: tones.icon(Palette.violet), text: minutes > 15 ? start : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
                 textColor: minutes > 15 ? tones.text : tones.icon(Palette.amber)))
         }
         if settings.shows(.battery), let battery { entries.append(entry(battery, isSaving: settings.isSaving, tones)) }
-        return InfoPanel(clock: settings.shows(.clock) ? timeFormat.string(from: now) : "", clockColor: tones.clock, entries: entries)
+        let clock = settings.shows(.clock) ? (isHalfDay ? halfDayFormat : timeFormat).string(from: now) : ""
+        return InfoPanel(clock: clock, clockColor: tones.clock, entries: entries)
     }
 
-    private static func entry(_ state: WeatherState, _ tones: Tones) -> Entry {
+    private static func entry(_ state: WeatherState, unit: Settings.TemperatureUnit, _ tones: Tones) -> Entry {
         switch state {
         case .noTown: Entry(icon: .cloud, color: tones.icon(Palette.cloud), text: "SET TOWN", textColor: tones.text, action: .setTown)
         case .unknown: Entry(icon: .cloud, color: tones.faint, text: "-", textColor: tones.text)
-        case .known(let weather): Entry(icon: weather.icon, color: tones.icon(weather.color), text: "\(Int(weather.temperature.rounded()))°", textColor: tones.text)
+        case .known(let weather): Entry(icon: weather.icon, color: tones.icon(weather.color), text: unit.text(weather.temperature), textColor: tones.text)
         }
     }
 
@@ -86,5 +89,7 @@ extension InfoPanel {
     }
 
     private static let timeFormat = format("HH:mm")
+    private static let halfDayFormat = format("h:mm")
+    private static let halfDayMeetingFormat = format("h:mm a")
     private static let dateFormat = format("EEE d MMM")
 }

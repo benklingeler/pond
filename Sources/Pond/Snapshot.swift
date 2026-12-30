@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
 /// `Pond --snapshot out.png [snow|rain|clear|cloudy] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
-/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings` for the settings window.
+/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings [light] [more] [empty] [searching|unknown|offline] [blocked]` for
+/// the settings window, where `unknown` and `offline` are a failed search and `blocked` is without the calendar and the login item.
 struct Snapshot {
     private let path: String
     private let flags: Set<String>
@@ -80,12 +81,28 @@ struct Snapshot {
     }
 
     private func writeSettings() {
-        let settings = sampleSettings(), view = NSHostingView(rootView: SettingsView(app: App(), settings: settings))
-        view.frame.size = NSSize(width: 460, height: 1010)
-        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let settings = sampleSettings(), state = SettingsState(app: App())
+        state.showsMore = flags.contains("more")
+        state.formRoom = .infinity
+        state.displayCount = 2
+        state.isSearching = flags.contains("searching")
+        state.townProblem = flags.contains("unknown") ? App.unknownTown("Berlni") : flags.contains("offline") ? App.noAnswer : nil
+        state.isChangingTown = state.isSearching || state.townProblem != nil
+        state.town = flags.contains("unknown") ? "Berlni" : state.isChangingTown ? "Berlin" : ""
+        if flags.contains("blocked") {
+            state.calendarAccess = .denied
+            state.login = .requiresApproval
+            settings.hidden = [.battery]
+        } else {
+            state.calendarAccess = .fullAccess
+        }
+        let view = NSHostingView(rootView: SettingsView(settings: settings, state: state))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: flags.contains("light") ? .aqua : .darkAqua)
         window.contentView = view
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: .now + 0.5)
+        RunLoop.main.run(until: .now + 0.3)
+        window.setContentSize(view.fittingSize)
+        RunLoop.main.run(until: .now + 0.3)
         guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: picture)
         save(picture)
