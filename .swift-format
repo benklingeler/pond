@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "lineLength": 170,
+  "indentation": { "spaces": 4 },
+  "rules": {
+    "DoNotUseSemicolons": false,
+    "GroupNumericLiterals": false,
+    "OneVariableDeclarationPerLine": false,
+    "ReplaceForEachWithForLoop": false
+  }
+}
