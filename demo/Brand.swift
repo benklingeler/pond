@@ -8,13 +8,15 @@ enum Brand {
 
     /// The name in the shapes of the clock.
     private static let letters = [
-        Sprite(letter("########.", "#########", ["##.....##", "##.....##", "##.....##", "##.....##", "##.....##", "#########", "########."] + Array(repeating: "##.......", count: 7))),
-        Sprite(letter("..#####..", ".#######.", Array(repeating: "##.....##", count: 12) + [".#######.", "..#####.."])),
-        Sprite(letter("##.....##", "###....##", ["###....##", "####...##", "##.#...##", "##.##..##", "##.##..##", "##..#..##", "##..##.##", "##..##.##", "##...#.##", "##...####", "##....###", "##....###", "##.....##", "##.....##"])),
-        Sprite(letter("#######..", "########.", Array(repeating: "##.....##", count: 12) + ["########.", "#######.."])),
+        Sprite(["########.", "#########"] + sides(5) + ["#########", "########."] + Array(repeating: "##.......", count: 7)),
+        Sprite(["..#####..", ".#######."] + sides(12) + [".#######.", "..#####.."]),
+        Sprite(
+            sides(1) + ["###....##", "###....##", "####...##", "##.#...##", "##.##..##", "##.##..##", "##..#..##", "##..##.##"]
+                + ["##..##.##", "##...#.##", "##...####", "##....###", "##....###"] + sides(2)),
+        Sprite(["#######..", "########."] + sides(12) + ["########.", "#######.."]),
     ]
 
-    private static func letter(_ first: String, _ second: String, _ rest: [String]) -> [String] { [first, second] + rest }
+    private static func sides(_ rows: Int) -> [String] { Array(repeating: "##.....##", count: rows) }
 
     static func wordmark(on canvas: inout Canvas, x: Int, y: Int, color: Pixel = moonlight) {
         for (i, letter) in letters.enumerated() { canvas.sprite(letter, x: x + i * 12, y: y, colors: ["#": color]) }

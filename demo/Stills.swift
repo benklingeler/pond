@@ -26,6 +26,7 @@ enum Stills {
         var best = (count: -1, image: portrait(stage, "HUNGRY"))
         for _ in 0..<60 {
             stage.run(seconds: 0.25)
+            lineUp(stage.scene.ducks)
             let image = portrait(stage, "HUNGRY"), count = pixels(of: rgb(0x8A6A3E), in: image)
             if count > best.count { best = (count, image) }
         }
@@ -62,10 +63,15 @@ enum Stills {
 
     private static func closeUp(hour: Double = 13, care: DuckCare = DuckCare(), hasBall: Bool = false) -> Stage {
         let stage = Stage(width: 490, height: 318, ducks: 3, care: care, hasBall: hasBall)
-        for (duck, x) in zip(stage.scene.ducks, [272.0, 296, 316]) { duck.x = x }
+        lineUp(stage.scene.ducks)
         stage.set(hour: hour, code: 0, temperature: 12)
         stage.run(seconds: 0.25)
         return stage
+    }
+
+    /// Back into the picture, because ducks swim away.
+    private static func lineUp(_ ducks: [Duck]) {
+        for (duck, x) in zip(ducks, [272.0, 296, 316]) { duck.x = x }
     }
 
     /// The part of the pond around the ducks, with a word above it.
