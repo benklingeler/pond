@@ -25,6 +25,8 @@ final class App: NSObject, NSApplicationDelegate {
     /// Where the mouse button went down, if that was on the open desktop.
     private var pressed: NSPoint?
     private var isClearingMenuBar = false
+    /// Whether the system wallpaper is the light one now.
+    private var isLight = false
 
     // MARK: Start
 
@@ -75,7 +77,8 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func buildWallpapers() {
-        SystemWallpaper.cover()
+        isLight = settings.light(now: .now).isLight
+        SystemWallpaper.cover(isLight: isLight)
         wallpapers.forEach { $0.close() }
         wallpapers = NSScreen.screens.map { Wallpaper(screen: $0, pixel: CGFloat(settings.pixelSize.rawValue)) }
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
@@ -85,8 +88,8 @@ final class App: NSObject, NSApplicationDelegate {
         clearMenuBar()
     }
 
-    /// macOS keeps a light fade behind the menu bar if the wallpaper turned dark while Pond covered it. So Pond steps
-    /// aside until macOS has seen the dark one, which usually takes a few tenths of a second.
+    /// macOS keeps the wrong fade behind the menu bar if the wallpaper turned light or dark while Pond covered it. So
+    /// Pond steps aside until macOS has seen the new one, which usually takes a few tenths of a second.
     private func clearMenuBar() {
         guard !isClearingMenuBar else { return }
         isClearingMenuBar = true
@@ -94,7 +97,7 @@ final class App: NSObject, NSApplicationDelegate {
         Task {
             for wait in 0..<10 {
                 try? await Task.sleep(for: .milliseconds(300))
-                if wait > 0, statusMenu?.isMenuBarDark == true { break }
+                if wait > 0, statusMenu?.isMenuBarDark == !isLight { break }
             }
             wallpapers.forEach { $0.appear() }
             isClearingMenuBar = false
@@ -203,6 +206,11 @@ final class App: NSObject, NSApplicationDelegate {
             if frameTimer == nil { wallpaper.drawPond() }
         }
         updatePanels()
+        if settings.light(now: .now).isLight != isLight {
+            isLight.toggle()
+            SystemWallpaper.cover(isLight: isLight)
+            clearMenuBar()
+        }
     }
 
     private func updatePanels() {
@@ -293,10 +301,10 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc private func spaceChanged() {
-        SystemWallpaper.cover()
+        SystemWallpaper.cover(isLight: isLight)
         Task {
             try? await Task.sleep(for: .seconds(1))
-            if statusMenu?.isMenuBarDark == false { clearMenuBar() }
+            if statusMenu?.isMenuBarDark == isLight { clearMenuBar() }
         }
     }
 

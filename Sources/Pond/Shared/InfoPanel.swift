@@ -46,13 +46,13 @@ extension InfoPanel {
         var entries: [Entry] = []
         if settings.shows(.weather) { entries.append(entry(settings.weatherState(now: now), tones)) }
         if settings.shows(.date) {
-            entries.append(Entry(icon: .calendar, color: Palette.red, text: dateFormat.string(from: now).uppercased(), textColor: tones.text))
+            entries.append(Entry(icon: .calendar, color: tones.icon(Palette.red), text: dateFormat.string(from: now).uppercased(), textColor: tones.text))
         }
         if settings.shows(.meeting), let meeting {
             let minutes = Int((meeting.timeIntervalSince(now) / 60).rounded(.up))
             entries.append(Entry(
-                icon: .clock, color: Palette.violet, text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
-                textColor: minutes > 15 ? tones.text : Palette.amber))
+                icon: .clock, color: tones.icon(Palette.violet), text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
+                textColor: minutes > 15 ? tones.text : tones.icon(Palette.amber)))
         }
         if settings.shows(.battery), let battery { entries.append(entry(battery, isSaving: settings.isSaving, tones)) }
         return InfoPanel(clock: settings.shows(.clock) ? timeFormat.string(from: now) : "", clockColor: tones.clock, entries: entries)
@@ -60,9 +60,9 @@ extension InfoPanel {
 
     private static func entry(_ state: WeatherState, _ tones: Tones) -> Entry {
         switch state {
-        case .noTown: Entry(icon: .cloud, color: Palette.cloud, text: "SET TOWN", textColor: tones.text, action: .setTown)
+        case .noTown: Entry(icon: .cloud, color: tones.icon(Palette.cloud), text: "SET TOWN", textColor: tones.text, action: .setTown)
         case .unknown: Entry(icon: .cloud, color: tones.faint, text: "-", textColor: tones.text)
-        case .known(let weather): Entry(icon: weather.icon, color: weather.color, text: "\(Int(weather.temperature.rounded()))°", textColor: tones.text)
+        case .known(let weather): Entry(icon: weather.icon, color: tones.icon(weather.color), text: "\(Int(weather.temperature.rounded()))°", textColor: tones.text)
         }
     }
 
@@ -70,9 +70,8 @@ extension InfoPanel {
     private static func entry(_ battery: Battery, isSaving: Bool, _ tones: Tones) -> Entry {
         let isLow = battery.percent <= 20
         let bars: Icon = isLow ? .batteryLow : battery.percent <= 70 ? .batteryMedium : .batteryFull
-        return Entry(
-            icon: isSaving ? .batterySaver : bars, color: isSaving ? Palette.green : isLow ? Palette.red : tones.text, text: "\(battery.percent)%",
-            textColor: isSaving ? Palette.green : isLow ? Palette.red : tones.text, action: .toggleSaver)
+        let color = isSaving ? tones.icon(Palette.green) : isLow ? tones.icon(Palette.red) : tones.text
+        return Entry(icon: isSaving ? .batterySaver : bars, color: color, text: "\(battery.percent)%", textColor: color, action: .toggleSaver)
     }
 
     private static func format(_ pattern: String) -> DateFormatter {

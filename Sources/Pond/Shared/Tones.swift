@@ -1,9 +1,15 @@
 import Foundation
 
-/// The colors of the pond at one moment: gray with a little blue at night, a dim warm yellow sky over blue water by day.
+/// The colors of the pond at one moment: nearly black at night, a light gray with a little blue by day.
 struct Tones {
+    /// Not darker than 0xC2CDD5, or macOS keeps the dark menu bar with its dark fade.
+    static let daySky: UInt32 = 0xC6D0D8
+    static let nightSky: UInt32 = 0x101011
+
     /// 0 at night, 1 by day, in between at dawn and dusk.
     let day: Double
+    /// Whether the background is light, so that the text on it has to be dark. macOS gets a matching wallpaper.
+    let isLight: Bool
     private let tint: Double
 
     let sky: Pixel
@@ -14,46 +20,59 @@ struct Tones {
     let cloud: Pixel
     let star: Pixel
     let sun: Pixel
+    /// Flat rings around the sun, from the outer to the inner one.
+    let halo: [Pixel]
     let moon: Pixel
     let crater: Pixel
     let rain: (far: Pixel, near: Pixel)
     let snow: (far: Pixel, near: Pixel)
+    let insect: Pixel
     let text: Pixel
     let clock: Pixel
     let faint: Pixel
 
     /// `tint` is 0 for plain gray and 1 for the usual colors. `cloudiness` goes from 0 to 1 and grays the day.
     init(light: SkyLight, cloudiness: Double, tint: Double) {
-        let day = light.daylight
+        let day = light.daylight, isLight = light.isLight
         self.day = day
+        self.isLight = isLight
         self.tint = tint
         func tone(_ night: UInt32, _ noon: UInt32) -> Pixel { mix(rgb(night), rgb(noon), day).saturated(tint) }
+        /// Jumps at dawn and dusk, because everything in between would be as gray as the background.
+        func ink(_ night: UInt32, dusk: UInt32, noon: UInt32) -> Pixel { isLight ? rgb(noon) : mix(rgb(night), rgb(dusk), day / SkyLight.lightFrom) }
 
-        let noon = mix(rgb(0x766A31), rgb(0x5C5837), cloudiness * 0.7)
-        let clear = mix(rgb(0x101011), noon, day)
-        sky = mix(clear, rgb(0x5A3524), light.glow * (0.5 - 0.3 * cloudiness)).saturated(tint)
-        water = tone(0x17212C, 0x2B4A63)
-        deepWater = [tone(0x141D27, 0x264258), tone(0x111922, 0x213A4E)]
-        backWaves = [0.22, 0.45, 0.7].map { [sky, water] in mix(sky, water, $0) }
-        crest = tone(0x33424F, 0x6189A6)
-        cloud = mix(sky, mix(rgb(0x8C8C92), rgb(0xFFF6D0).saturated(tint), day), 0.1 + 0.07 * day)
-        star = tone(0x4A4A50, 0x4A4A50)
-        sun = mix(rgb(0xDBBE55).saturated(tint), sky, max(0, cloudiness - 0.5) * 1.2)
+        let noon = mix(rgb(Self.daySky), rgb(0xB2BBC2), cloudiness)
+        let dawn = mix(rgb(0x5A3A2C), rgb(0xC8AFA2), day)
+        let sky = mix(mix(rgb(Self.nightSky), noon, day), dawn, light.glow * (0.45 - 0.25 * cloudiness)).saturated(tint)
+        let water = tone(0x181E24, 0x7C93A4)
+        self.sky = sky
+        self.water = water
+        deepWater = [tone(0x151A20, 0x728898), tone(0x13171C, 0x687D8D)]
+        backWaves = [(0.22, 0.14), (0.45, 0.28), (0.7, 0.44)].map { mix(sky, water, $0.0 + ($0.1 - $0.0) * day) }
+        crest = tone(0x343D45, 0xC3D0D9)
+        cloud = mix(sky, mix(rgb(0x8C8C92), rgb(0xF6F8F9), day), 0.1 + 0.32 * day)
+        star = rgb(0x4A4A50)
+        let shine = max(0, 1 - 0.75 * cloudiness)
+        sun = mix(sky, rgb(0xF1DFA0).saturated(tint), 0.45 + 0.55 * shine)
+        halo = [0.06, 0.12, 0.2].map { [sun] in mix(sky, sun, $0 * shine) }
         moon = rgb(0x3E3E43)
         crater = rgb(0x343438)
-        rain = (tone(0x2B4054, 0x456A87), tone(0x44657F, 0x6491B3))
-        snow = (tone(0x3B3B3E, 0x77756E), tone(0x5C5C60, 0xA9A79E))
-        text = tone(0x7C7C82, 0xC9C6BA)
-        clock = tone(0x6A6A70, 0xB5B2A7)
-        faint = tone(0x55555A, 0x9A978C)
+        rain = (tone(0x303B45, 0x8399A8), tone(0x495A68, 0x64819A))
+        snow = (tone(0x3B3B3E, 0xD3DADF), tone(0x5C5C60, 0xF7F9FA))
+        insect = tone(0x6F9FC0, 0x3E6480)
+        text = ink(0x7C7C82, dusk: 0xEDEDEF, noon: 0x252E35)
+        clock = ink(0x6A6A70, dusk: 0xE4E4E6, noon: 0x323C44)
+        faint = ink(0x55555A, dusk: 0xA8A8AC, noon: 0x56626B)
     }
 
-    /// Plants, stones and pads are written down in their colors at night, the day makes them brighter.
-    func lit(_ color: Pixel) -> Pixel {
-        let brightness = 1 + 0.75 * day
-        let channels = [16, 8, 0].map { min(Double(color >> $0 & 0xFF) * brightness, 255) }
-        return channels.reduce(0xFF) { $0 << 8 | Pixel($1) }.saturated(tint)
+    /// Plants, stones and pads are written down in their colors at night. By day they are `gain` times brighter on top.
+    func lit(_ color: Pixel, gain: Double = 1.2) -> Pixel {
+        let channels = [16, 8, 0].map { min(Double(color >> $0 & 0xFF) * (1 + gain * day), 255) }
+        return channels.reduce(0xFF) { $0 << 8 | Pixel($1) }.saturated(tint * 0.75)
     }
+
+    /// The icon colors are made for a dark background.
+    func icon(_ color: Pixel) -> Pixel { isLight ? mix(color, rgb(0x101418), 0.42) : color }
 }
 
 func mix(_ a: Pixel, _ b: Pixel, _ share: Double) -> Pixel {

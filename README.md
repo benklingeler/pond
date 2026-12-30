@@ -1,10 +1,10 @@
 # Pond
 
-An animated pixel wallpaper and screen saver for macOS: a dark pond with ducks, the time, the weather, the date, your
+An animated pixel wallpaper and screen saver for macOS: a quiet pond with ducks, the time, the weather, the date, your
 next meeting and the battery. The wallpaper lies below the desktop icons.
 
-- The day follows the real sun in your town: a dim yellow sky by day, red at dawn and dusk, stars and a moon at night.
-  Clouds, rain and snow come from the current weather.
+- The day follows the real sun in your town: light bluish gray by day, warm at dawn and dusk, nearly black with stars
+  and a moon at night. Clouds, rain and snow come from the current weather.
 - Everything answers to a click. A selection box and a click on the info line leave the pond alone.
 
   | Click on | What happens |
@@ -22,7 +22,7 @@ next meeting and the battery. The wallpaper lies below the desktop icons.
   battery shows a leaf while it is on. A click on the pond wakes it for 20 seconds. By default the saver follows the
   charger.
 - The duck in the menu bar feeds the ducks, kicks the ball and opens the settings.
-- While Pond runs, the system wallpaper is a plain dark picture, because macOS tints the menu bar to match it. Quit
+- While Pond runs, the system wallpaper is a plain picture, light or dark like the pond, because macOS tints the menu bar to match it. Quit
   from the duck menu puts your picture back on the spaces that are showing. The others need it set by hand.
 - Nothing is drawn while windows cover the whole desktop.
 

@@ -43,6 +43,10 @@ struct SkyLight {
         return share * share * (3 - 2 * share)
     }
 
+    /// Changes twice a day, half an hour after sunrise and before sunset, when dark text becomes easier to read.
+    var isLight: Bool { daylight > Self.lightFrom }
+    static let lightFrom = 0.75
+
     /// The red of dawn and dusk, 1 at its strongest.
     var glow: Double { max(0, 1 - abs(distance - 300) / 3900) }
 
@@ -58,10 +62,14 @@ struct SkyLight {
     /// `rays` goes from 0 to 1 and draws short beams around the sun.
     func draw(on canvas: inout Canvas, at center: (x: Int, y: Int), tones: Tones, rays: Double) {
         let (x, y) = center, color = isDay ? tones.sun : tones.moon
-        for row in -Self.radius...Self.radius {
-            let half = Int((pow(Double(Self.radius) + 0.5, 2) - Double(row * row)).squareRoot())
-            canvas.fill(x - half, y + row, half * 2 + 1, 1, color)
+        func disc(_ radius: Int, _ color: Pixel) {
+            for row in -radius...radius {
+                let half = Int((pow(Double(radius) + 0.5, 2) - Double(row * row)).squareRoot())
+                canvas.fill(x - half, y + row, half * 2 + 1, 1, color)
+            }
         }
+        if isDay { for (radius, ring) in zip([104, 68, 38], tones.halo) { disc(radius, ring) } }
+        disc(Self.radius, color)
         if isDay {
             guard rays > 0 else { return }
             let length = Int(7 * sin(.pi * rays)) + 1

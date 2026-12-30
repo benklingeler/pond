@@ -161,11 +161,11 @@ final class PondScene {
     }
 
     private func releaseInsects(x: Double, y: Double) {
-        let isBright = tones.day > 0.5
+        let isBright = tones.isLight
         add((0..<4).map { _ in
             Particle(
                 kind: .insect, x: x + .random(in: -8...8), y: y - .random(in: 0...12), vx: .random(in: -10...10), vy: .random(in: -9 ... -3),
-                life: .random(in: 6...11), color: isBright ? Palette.blue : Palette.amber, width: isBright ? 2 : 1, blinks: !isBright)
+                life: .random(in: 6...11), color: isBright ? tones.insect : Palette.amber, width: isBright ? 2 : 1, blinks: !isBright)
         })
     }
 

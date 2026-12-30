@@ -128,7 +128,7 @@ struct Nature {
 
     /// Reeds, drawn before the water, which hides their feet.
     func drawReeds(on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double) {
-        let head = tones.lit(rgb(0x5C4633))
+        let head = tones.lit(rgb(0x5C4633), gain: 0.4)
         for stem in stems {
             let base = Int(waterline(Double(stem.x))) + 3, color = tones.lit(stem.color)
             let shake = rustle.strength * max(0, 1 - abs(Double(stem.x) - rustle.x) / 40) * 6 * sin(time * 14 + Double(stem.x))
@@ -153,7 +153,7 @@ struct Nature {
                 canvas.fill(plant.x + Int(sway.rounded()), height - 8 - i, i < plant.height / 2 ? 2 : 1, 1, color)
             }
         }
-        let ground = tones.lit(rgb(0x272622)), stoneTop = tones.lit(rgb(0x373A40)), stoneSide = tones.lit(rgb(0x2B2D32))
+        let ground = tones.lit(rgb(0x272622), gain: 1.9), stoneTop = tones.lit(rgb(0x373A40)), stoneSide = tones.lit(rgb(0x2B2D32))
         for (x, top) in floor.enumerated() { canvas.fill(x, top, 1, height - top, ground) }
         for stone in stones {
             let bottom = floor[min(max(stone.x, 0), width - 1)] + 2
@@ -172,7 +172,7 @@ struct Nature {
 
     /// Lily pads, drawn last because they float.
     func drawPads(on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double) {
-        let rim = tones.lit(rgb(0x2F4434)), leaf = tones.lit(rgb(0x39523E))
+        let rim = tones.lit(rgb(0x2F4434), gain: 0.6), leaf = tones.lit(rgb(0x39523E), gain: 0.6)
         for pad in pads {
             let y = Int(waterline(Double(pad.x + pad.width / 2)))
             canvas.fill(pad.x, y, pad.width, 1, rim)
