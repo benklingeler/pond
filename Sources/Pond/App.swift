@@ -1,18 +1,17 @@
 import AppKit
 import IOKit.ps
-import ServiceManagement
 
 final class App: NSObject, NSApplicationDelegate {
     private static let framesPerSecond = 8.0
-    /// How long the ducks stay awake after a click while the battery saver is on.
+    /// How long the pond moves after a click while the battery saver is on.
     private static let saverWakeSeconds = 20.0
 
-    let settings = Settings()
+    private(set) var settings = Settings(values: [:])
     let meetings = Meetings()
-    private(set) var weather = WeatherState.noTown
-    private(set) var battery = Battery.read()
     private(set) var isPaused = false
 
+    private var battery: Battery?
+    private var isOnBattery = false
     private var wallpapers: [Wallpaper] = []
     private var cares: [DuckCare] = []
     private var caresAged = Date.now
@@ -20,26 +19,24 @@ final class App: NSObject, NSApplicationDelegate {
     private var minuteTimer: Timer?
     private var awakeUntil = Date.distantPast
     private var weatherChecked = Date.distantPast
-    private var weatherLoaded = Date.distantPast
     private var statusMenu: StatusMenu?
+    private var settingsWindow: SettingsWindow?
     private var clickMonitor: Any?
+    /// Where the mouse button went down, if that was on the open desktop.
+    private var pressed: NSPoint?
     private var isClearingMenuBar = false
-
-    var isSaving: Bool {
-        switch settings.saver {
-        case .on: true
-        case .off: false
-        case .automatic: battery?.isDischarging == true || ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
-    }
-
-    var duckCount: Int { cares.count }
 
     // MARK: Start
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        settings = Settings(values: UserDefaults.standard.dictionaryRepresentation()) { [weak self] key, value in
+            UserDefaults.standard.set(value, forKey: key)
+            self?.settingChanged(key)
+        }
         cares = settings.loadDucks(now: .now)
-        weather = settings.town == nil ? .noTown : .unknown
+        isOnBattery = readPower()
+        if settings.savesOnBattery { settings.isSaving = isOnBattery }
+        NSApp.mainMenu = SettingsWindow.shortcuts()
         statusMenu = StatusMenu(app: self)
         buildWallpapers()
 
@@ -50,7 +47,9 @@ final class App: NSObject, NSApplicationDelegate {
         workspace.addObserver(self, selector: #selector(wokeUp), name: NSWorkspace.didWakeNotification, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         watchBattery()
-        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in self?.clicked() }
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+            if event.type == .leftMouseDown { self?.mousePressed() } else { self?.mouseReleased() }
+        }
 
         meetings.onChange = { [weak self] in self?.updatePanels() }
         if settings.shows(.meeting), meetings.access == .notDetermined { meetings.requestAccess() }
@@ -78,12 +77,10 @@ final class App: NSObject, NSApplicationDelegate {
     private func buildWallpapers() {
         SystemWallpaper.cover()
         wallpapers.forEach { $0.close() }
-        wallpapers = NSScreen.screens.map(Wallpaper.init)
+        wallpapers = NSScreen.screens.map { Wallpaper(screen: $0, pixel: CGFloat(settings.pixelSize.rawValue)) }
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
-        if isSaving { wallpapers.forEach { $0.scene.sleepAll() } }
-        applyWeather()
-        moveSkyLight()
-        updatePanels()
+        if settings.isSaving { wallpapers.forEach { $0.scene.sleepAll() } }
+        refresh()
         wallpapers.forEach { $0.drawPond() }
         clearMenuBar()
     }
@@ -107,7 +104,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     // MARK: Motion
 
-    private var isMoving: Bool { !isPaused && (!isSaving || awakeUntil > .now) && wallpapers.contains(where: \.isVisible) }
+    private var isMoving: Bool { !isPaused && (!settings.isSaving || awakeUntil > .now) && wallpapers.contains(where: \.isVisible) }
 
     private func updateMotion() {
         if isMoving, frameTimer == nil {
@@ -118,7 +115,7 @@ final class App: NSObject, NSApplicationDelegate {
         } else if !isMoving, let timer = frameTimer {
             timer.invalidate()
             frameTimer = nil
-            if isSaving { wallpapers.forEach { $0.scene.sleepAll(); $0.drawPond() } }
+            if settings.isSaving { wallpapers.forEach { $0.scene.sleepAll(); $0.drawPond() } }
         }
     }
 
@@ -129,23 +126,32 @@ final class App: NSObject, NSApplicationDelegate {
             wallpaper.scene.step(1 / Self.framesPerSecond)
             wallpaper.drawPond()
         }
-        if isSaving, awakeUntil <= .now { updateMotion() }
+        if settings.isSaving, awakeUntil <= .now { updateMotion() }
     }
 
     // MARK: Clicks
 
-    private func clicked() {
+    private func mousePressed() {
         let point = NSEvent.mouseLocation
-        guard !isPaused, let wallpaper = wallpapers.first(where: { $0.pondPoint(point) != nil }), isDesktop(point) else { return }
-        if let action = wallpaper.panelAction(at: point) {
-            switch action {
-            case .setTown: askForTown()
-            case .nextSaver: setSaver(settings.saver.next)
+        pressed = isDesktop(point) ? point : nil
+    }
+
+    /// Only a click counts. Whoever moves the mouse in between draws a selection box or drags a file.
+    private func mouseReleased() {
+        let point = NSEvent.mouseLocation
+        defer { pressed = nil }
+        guard let pressed, hypot(point.x - pressed.x, point.y - pressed.y) < 4 else { return }
+        for wallpaper in wallpapers {
+            switch wallpaper.spot(at: point) {
+            case .panel(.setTown): showSettings()
+            case .panel(.toggleSaver): settings.isSaving.toggle()
+            case .panel(nil), nil: break
+            case .pond(let x, let y):
+                guard !isPaused else { return }
+                wakePond()
+                wallpaper.scene.click(x: x, y: y)
+                saveDucks()
             }
-        } else if let spot = wallpaper.pondPoint(point) {
-            wakeDucks()
-            wallpaper.scene.click(x: spot.x, y: spot.y)
-            saveDucks()
         }
     }
 
@@ -163,8 +169,8 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func wakeDucks() {
-        guard isSaving else { return }
+    private func wakePond() {
+        guard settings.isSaving else { return }
         awakeUntil = Date.now.addingTimeInterval(Self.saverWakeSeconds)
         updateMotion()
     }
@@ -183,123 +189,90 @@ final class App: NSObject, NSApplicationDelegate {
         // Measured instead of assumed, because no minute passes here while the Mac sleeps.
         cares.forEach { $0.pass(max(0, now.timeIntervalSince(caresAged))) }
         caresAged = now
-        let hour = Calendar.current.component(.hour, from: now)
-        wallpapers.forEach { $0.scene.isNight = hour >= 23 || hour < 7 }
-        moveSkyLight()
         battery = Battery.read()
-        updatePanels()
+        refresh()
         updateMotion()
         saveDucks()
         Task { await refreshWeather() }
     }
 
-    private func moveSkyLight() {
-        let light = SkyLight(at: .now, town: settings.town)
+    /// Brings the ponds and the info line in line with the settings, the weather and the time.
+    private func refresh() {
         for wallpaper in wallpapers {
-            wallpaper.scene.light = light
+            wallpaper.scene.apply(settings, now: .now)
             if frameTimer == nil { wallpaper.drawPond() }
         }
+        updatePanels()
     }
 
     private func updatePanels() {
         let meeting = settings.shows(.meeting) ? meetings.next(after: .now) : nil
-        let panel = InfoPanel.make(now: .now, settings: settings, weather: weather, meeting: meeting, battery: battery, saving: isSaving)
-        wallpapers.forEach { $0.show(panel) }
+        for wallpaper in wallpapers {
+            wallpaper.show(InfoPanel.make(now: .now, settings: settings, meeting: meeting, battery: battery, tones: wallpaper.scene.tones))
+        }
     }
 
     private func saveDucks() { settings.save(ducks: cares, now: .now) }
 
     // MARK: Weather
 
-    /// Asks every 30 minutes, or every 5 minutes after a failure. Weather older than three hours is not shown.
-    private func refreshWeather(force: Bool = false) async {
-        guard settings.shows(.weather), let town = settings.town else { return }
-        let isFresh = Date.now.timeIntervalSince(weatherLoaded) < 1800
-        guard force || (!isFresh && Date.now.timeIntervalSince(weatherChecked) >= 290) else { return }
+    /// Asks every 30 minutes, or every 5 minutes after a failure.
+    private func refreshWeather() async {
+        guard settings.shows(.weather) || settings.showsWeatherInSky, let town = settings.town else { return }
+        let isFresh = settings.weather.map { Date.now.timeIntervalSince($0.loaded) < 1800 } ?? false
+        guard !isFresh, Date.now.timeIntervalSince(weatherChecked) >= 290 else { return }
         weatherChecked = .now
-        if let current = try? await OpenMeteo.current(in: town) {
-            weather = .known(current)
-            weatherLoaded = .now
-        } else if Date.now.timeIntervalSince(weatherLoaded) > 3 * 3600 {
-            weather = .unknown
-        }
-        applyWeather()
-        updatePanels()
+        if let current = try? await OpenMeteo.current(in: town), town == settings.town { settings.weather = current }
     }
 
-    private func applyWeather() {
-        for wallpaper in wallpapers {
-            wallpaper.scene.falling = settings.shows(.weather) ? weather.falling : .nothing
-            if frameTimer == nil { wallpaper.drawPond() }
-        }
-    }
-
-    func askForTown() {
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.placeholderString = "Berlin"
-        field.stringValue = settings.town?.name ?? ""
-        let alert = NSAlert()
-        alert.messageText = "Which town is your weather from?"
-        alert.informativeText = "The name goes to Open-Meteo.com, the free weather service."
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Set town")
-        alert.addButton(withTitle: "Cancel")
-        alert.window.initialFirstResponder = field
-        NSApp.activate()
-        let name = alert.runModal() == .alertFirstButtonReturn ? field.stringValue.trimmingCharacters(in: .whitespaces) : ""
-        if !name.isEmpty { Task { await setTown(name) } }
-    }
-
-    private func setTown(_ name: String) async {
+    /// Returns what went wrong, or nil.
+    func setTown(_ name: String) async -> String? {
         do {
-            guard let town = try await OpenMeteo.find(name) else { return tell("No town called \(name)", "Check the spelling or try the next larger town.") }
+            guard let town = try await OpenMeteo.find(name) else { return "No town called \(name). Check the spelling or try the next larger town." }
+            settings.weather = nil
             settings.town = town
-            moveSkyLight()
-            weather = .unknown
-            weatherLoaded = .distantPast
-            await refreshWeather(force: true)
+            weatherChecked = .distantPast
+            await refreshWeather()
+            return nil
         } catch {
-            tell("The weather service did not answer", "Check your connection and set the town again.")
+            return "The weather service did not answer. Check your connection and try again."
         }
     }
 
-    private func tell(_ title: String, _ text: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        NSApp.activate()
-        alert.runModal()
-    }
+    // MARK: Settings and menu commands
 
-    // MARK: Menu commands
-
-    func setDuckCount(_ count: Int) {
-        cares = cares.prefix(count) + (0..<max(0, count - cares.count)).map { _ in DuckCare() }
-        saveDucks()
-        for wallpaper in wallpapers {
-            wallpaper.scene.fillPond(with: cares)
-            if isSaving { wallpaper.scene.sleepAll() }
-            wallpaper.drawPond()
+    private func settingChanged(_ key: String) {
+        switch key {
+        case "ducks", "ducksSaved", "savesOnBattery": return
+        case "pixel": return buildWallpapers()
+        case "duckCount":
+            cares = cares.prefix(settings.duckCount) + (0..<max(0, settings.duckCount - cares.count)).map { _ in DuckCare() }
+            saveDucks()
+            for wallpaper in wallpapers {
+                wallpaper.scene.fillPond(with: cares)
+                if settings.isSaving { wallpaper.scene.sleepAll() }
+            }
+        case "saving":
+            awakeUntil = .distantPast
+            if !settings.isSaving { wallpapers.forEach { $0.scene.wakeAll() } }
+            updateMotion()
+        case "hidden":
+            if settings.shows(.meeting), meetings.access == .notDetermined { meetings.requestAccess() }
+        default: break
         }
+        refresh()
+        if ["hidden", "weatherInSky"].contains(key) { Task { await refreshWeather() } }
     }
 
     func feedDucks() {
-        wakeDucks()
+        wakePond()
         wallpapers.forEach { $0.scene.feedAll() }
     }
 
-    func setSaver(_ saver: Settings.Saver) {
-        settings.saver = saver
-        awakeUntil = .distantPast
-        powerChanged()
-    }
-
-    func toggle(_ info: Settings.Info) {
-        settings.toggle(info)
-        if info == .meeting, settings.shows(.meeting), meetings.access == .notDetermined { meetings.requestAccess() }
-        applyWeather()
-        updatePanels()
-        Task { await refreshWeather() }
+    func kickBall() {
+        if !settings.hasBall { settings.hasBall = true }
+        wakePond()
+        wallpapers.forEach { $0.scene.kickBall() }
     }
 
     func togglePause() {
@@ -307,12 +280,9 @@ final class App: NSObject, NSApplicationDelegate {
         updateMotion()
     }
 
-    func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch {
-            tell("Start at login could not be changed", error.localizedDescription)
-        }
+    func showSettings() {
+        if settingsWindow == nil { settingsWindow = SettingsWindow(app: self) { [weak self] in self?.settingsWindow = nil } }
+        settingsWindow?.show()
     }
 
     // MARK: System events
@@ -332,17 +302,24 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func visibilityChanged() { updateMotion() }
 
+    /// Reads the battery and returns whether the Mac should save energy now.
+    private func readPower() -> Bool {
+        battery = Battery.read()
+        return battery?.isDischarging == true || ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
     @objc nonisolated private func powerChanged() {
         Task { @MainActor in
-            battery = Battery.read()
+            let before = isOnBattery
+            isOnBattery = readPower()
+            // Only a change counts, so that a click on the battery holds until the charger is plugged in or out.
+            if settings.savesOnBattery, isOnBattery != before, settings.isSaving != isOnBattery { settings.isSaving = isOnBattery }
             updatePanels()
-            updateMotion()
         }
     }
 
     @objc private func wokeUp() {
         weatherChecked = .distantPast
         minutePassed()
-        updateMotion()
     }
 }

@@ -22,6 +22,6 @@ struct Icon: Equatable {
     static let batteryLow = Icon("0000003fc4045065065064043fc000000000")
     static let batteryMedium = Icon("0000003fc4045465465464043fc000000000")
     static let batteryFull = Icon("0000003fc4045565565564043fc000000000")
-    static let leaf = Icon("0000080341c4204404444384408b308c0000")
+    static let batterySaver = Icon("0000003fc4344f64e64c65043fc000000000")
     static let rain = Icon("0700883044868098018017fe000124248000")
 }

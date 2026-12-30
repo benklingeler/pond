@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything that grows and lives in the pond besides the ducks. A screen of the same size always gets the same pond.
+/// Everything that grows in the pond, and its fish. A screen of the same size always gets the same pond.
 struct Nature {
     private struct Stem {
         let x: Int, height: Int, lean: Double, color: Pixel, hasHead: Bool
@@ -14,6 +14,8 @@ struct Nature {
         var x: Double
         let y: Double, speed: Double
         var facesRight: Bool
+        /// Above 0 while it flees from a click.
+        var fright = 0.0
     }
 
     private struct Pad {
@@ -33,6 +35,7 @@ struct Nature {
     private var stems: [Stem] = []
     private var plants: [Plant] = []
     private var fish: [Fish] = []
+    private var rustle = (x: 0.0, strength: 0.0)
 
     init(width: Int, height: Int, waterLevel: Double, leftEdge: Int) {
         self.width = width
@@ -58,7 +61,7 @@ struct Nature {
             let center = [0.18, 0.55, 0.82][i % 3] * Double(width)
             plants.append(Plant(
                 x: Int(center + random.spread(Double(width) * 0.06)), height: Int(depth * .random(in: 0.12...0.47, using: &random)),
-                color: [rgb(0x222A25), rgb(0x26302A), rgb(0x1E2421)].randomElement(using: &random)!))
+                color: [rgb(0x21342C), rgb(0x263C31), rgb(0x1D2E29)].randomElement(using: &random)!))
         }
         for _ in 0..<max(2, width / 170) {
             fish.append(Fish(
@@ -71,18 +74,51 @@ struct Nature {
         for _ in 0..<count * 2 {
             stems.append(Stem(
                 x: center + Int(random.spread(spread)), height: .random(in: tallest / 3...tallest * 4 / 5, using: &random),
-                lean: .random(in: -9...9, using: &random), color: [rgb(0x262C27), rgb(0x2B322C), rgb(0x232825)].randomElement(using: &random)!, hasHead: false))
+                lean: .random(in: -9...9, using: &random), color: [rgb(0x25302A), rgb(0x2A372D), rgb(0x222B26)].randomElement(using: &random)!, hasHead: false))
         }
         for _ in 0..<count {
             stems.append(Stem(
                 x: center + Int(random.spread(spread * 0.8)), height: .random(in: tallest * 3 / 5...tallest, using: &random),
-                lean: .random(in: -4...4, using: &random), color: rgb(0x343B34), hasHead: true))
+                lean: .random(in: -4...4, using: &random), color: rgb(0x334035), hasHead: true))
+        }
+    }
+
+    // MARK: Play
+
+    var padCount: Int { pads.count }
+
+    /// Where the frog sits on each pad, beside the flower if there is one.
+    func frogSpots(waterline: (Double) -> Double) -> [(x: Double, y: Double)] {
+        pads.map { pad in
+            let middle = Double(pad.x + pad.width / 2)
+            return (middle - (pad.flower == nil ? 0 : 5), Double(Int(waterline(middle))) - 1)
+        }
+    }
+
+    func pad(atX x: Double, y: Double, waterline: (Double) -> Double) -> Int? {
+        pads.firstIndex { x > Double($0.x) - 1 && x < Double($0.x + $0.width) + 1 && abs(y - waterline(x)) < 6 }
+    }
+
+    /// Shakes the reeds at this point. Returns false if there are none.
+    mutating func rustle(atX x: Double, y: Double, waterline: (Double) -> Double) -> Bool {
+        let water = waterline(x)
+        guard y < water, stems.contains(where: { abs(Double($0.x) - x) < 5 && y > water - Double($0.height) - 8 }) else { return false }
+        rustle = (x, 1)
+        return true
+    }
+
+    mutating func scareFish(fromX x: Double) {
+        for i in fish.indices where abs(fish[i].x - x) < 160 {
+            fish[i].facesRight = fish[i].x > x
+            fish[i].fright = 1
         }
     }
 
     mutating func step(_ dt: Double) {
+        rustle.strength = max(0, rustle.strength - dt / 2.5)
         for i in fish.indices {
-            fish[i].x += (fish[i].facesRight ? 1 : -1) * fish[i].speed * dt
+            fish[i].fright = max(0, fish[i].fright - dt / 2.5)
+            fish[i].x += (fish[i].facesRight ? 1 : -1) * (fish[i].speed + 48 * fish[i].fright) * dt
             // They turn around outside the screen.
             if fish[i].x < -20 { fish[i].facesRight = true } else if fish[i].x > Double(width) + 20 { fish[i].facesRight = false }
         }
@@ -91,52 +127,58 @@ struct Nature {
     // MARK: Drawing
 
     /// Reeds, drawn before the water, which hides their feet.
-    func drawReeds(on canvas: inout Canvas, waterline: (Double) -> Double, time: Double) {
+    func drawReeds(on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double) {
+        let head = tones.lit(rgb(0x5C4633))
         for stem in stems {
-            let base = Int(waterline(Double(stem.x))) + 3
-            let bend = stem.lean + 1.5 * sin(time * 0.5 + Double(stem.x) * 0.06)
+            let base = Int(waterline(Double(stem.x))) + 3, color = tones.lit(stem.color)
+            let shake = rustle.strength * max(0, 1 - abs(Double(stem.x) - rustle.x) / 40) * 6 * sin(time * 14 + Double(stem.x))
+            let bend = stem.lean + 1.5 * sin(time * 0.5 + Double(stem.x) * 0.06) + wind * 0.3 + shake
             for i in 0..<stem.height {
                 let share = Double(i) / Double(stem.height)
-                canvas.fill(stem.x + Int((bend * share * share).rounded()), base - i, !stem.hasHead && share < 0.45 ? 2 : 1, 1, stem.color)
+                canvas.fill(stem.x + Int((bend * share * share).rounded()), base - i, !stem.hasHead && share < 0.45 ? 2 : 1, 1, color)
             }
             guard stem.hasHead else { continue }
             let top = stem.x + Int(bend.rounded())
-            canvas.fill(top, base - stem.height - 7, 1, 2, stem.color)
-            canvas.fill(top - 1, base - stem.height - 5, 3, 7, rgb(0x51443A))
+            canvas.fill(top, base - stem.height - 7, 1, 2, color)
+            canvas.fill(top - 1, base - stem.height - 5, 3, 7, head)
         }
     }
 
     /// Plants, stones and fish, drawn on top of the water.
-    func drawUnderWater(on canvas: inout Canvas, time: Double) {
+    func drawUnderWater(on canvas: inout Canvas, tones: Tones, time: Double) {
         for plant in plants {
+            let color = tones.lit(plant.color)
             for i in 0..<plant.height {
                 let sway = 1.6 * sin(Double(i) / 4 + Double(plant.x) - time * 0.6)
-                canvas.fill(plant.x + Int(sway.rounded()), height - 8 - i, i < plant.height / 2 ? 2 : 1, 1, plant.color)
+                canvas.fill(plant.x + Int(sway.rounded()), height - 8 - i, i < plant.height / 2 ? 2 : 1, 1, color)
             }
         }
-        for (x, top) in floor.enumerated() { canvas.fill(x, top, 1, height - top, rgb(0x222225)) }
+        let ground = tones.lit(rgb(0x272622)), stoneTop = tones.lit(rgb(0x373A40)), stoneSide = tones.lit(rgb(0x2B2D32))
+        for (x, top) in floor.enumerated() { canvas.fill(x, top, 1, height - top, ground) }
         for stone in stones {
             let bottom = floor[min(max(stone.x, 0), width - 1)] + 2
             for row in 0..<stone.height {
                 let rise = Double(stone.height - row - 1) / Double(stone.height)
                 let half = max(1, Int(Double(stone.width) / 2 * (1 - rise * rise).squareRoot()))
-                canvas.fill(stone.x - half, bottom - stone.height + row, half * 2, 1, row == 0 ? rgb(0x37373C) : rgb(0x2B2B2F))
+                canvas.fill(stone.x - half, bottom - stone.height + row, half * 2, 1, row == 0 ? stoneTop : stoneSide)
             }
         }
+        let scales = tones.lit(rgb(0x3E4A56))
         for one in fish {
             let y = Int(one.y + 1.5 * sin(time * 0.4 + one.y))
-            canvas.sprite(Self.fishSprite, x: Int(one.x), y: y, flipped: !one.facesRight, colors: ["#": rgb(0x3A3A40), "k": rgb(0x141416)])
+            canvas.sprite(Self.fishSprite, x: Int(one.x), y: y, flipped: !one.facesRight, colors: ["#": scales, "k": rgb(0x141416)])
         }
     }
 
     /// Lily pads, drawn last because they float.
-    func drawPads(on canvas: inout Canvas, waterline: (Double) -> Double) {
+    func drawPads(on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double) {
+        let rim = tones.lit(rgb(0x2F4434)), leaf = tones.lit(rgb(0x39523E))
         for pad in pads {
             let y = Int(waterline(Double(pad.x + pad.width / 2)))
-            canvas.fill(pad.x, y, pad.width, 1, rgb(0x313B33))
-            canvas.fill(pad.x + 1, y - 1, pad.width - 2, 1, rgb(0x3B473D))
+            canvas.fill(pad.x, y, pad.width, 1, rim)
+            canvas.fill(pad.x + 1, y - 1, pad.width - 2, 1, leaf)
             guard let flower = pad.flower else { continue }
-            canvas.sprite(Self.flowerSprite, x: pad.x + pad.width / 2, y: y - 4, colors: ["#": flower, "o": Palette.amber])
+            canvas.sprite(Self.flowerSprite, x: pad.x + pad.width / 2 + 1, y: y - 4, colors: ["#": flower, "o": Palette.amber])
         }
     }
 

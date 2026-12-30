@@ -55,6 +55,7 @@ enum DuckKind {
 
 final class Duck {
     enum Mode { case idle, swimming, eating, sleeping }
+    enum Event { case ate(Crumb), reachedToy }
 
     let kind: DuckKind
     let care: DuckCare
@@ -97,10 +98,11 @@ final class Duck {
         return spots.first { room($0) > 20 } ?? spots.max { room($0) < room($1) } ?? x
     }
 
-    /// Moves the duck on. Returns the crumb it finished, if any.
+    /// Moves the duck on. `toy` is where the ball floats while somebody plays with it.
     func step(
-        _ dt: Double, time: Double, range: ClosedRange<Double>, others: [Double], crumb: Crumb?, pointer: (x: Double, y: Double)?, isNight: Bool
-    ) -> Crumb? {
+        _ dt: Double, time: Double, range: ClosedRange<Double>, others: [Double], crumb: Crumb?, toy: Double?, pointer: (x: Double, y: Double)?,
+        isNight: Bool
+    ) -> Event? {
         heart = max(0, heart - dt * 0.6)
 
         if mode == .eating {
@@ -108,7 +110,7 @@ final class Duck {
             mode = .idle
             modeEnds = time + 1
             care.fullness = min(1, care.fullness + 0.15)
-            return crumb
+            return crumb.map(Event.ate)
         }
         if mode != .sleeping, let crumb, crumb.isFloating {
             // The beak has to reach the crumb, not the middle of the duck.
@@ -123,6 +125,20 @@ final class Duck {
                 goal = crumb.x
                 x += (distance > 0 ? 1 : -1) * min(13 * dt, abs(distance) - reach + 0.4)
             }
+            return nil
+        }
+        if mode != .sleeping, !care.isGrumpy, let toy, abs(toy - x) < 130 {
+            let distance = toy - x
+            if abs(distance) > 0.5 { facesRight = distance > 0 }
+            if abs(distance) <= 9 {
+                mode = .idle
+                modeEnds = time + 1
+                care.affection = min(1, care.affection + 0.004)
+                return .reachedToy
+            }
+            mode = .swimming
+            goal = toy
+            x += (distance > 0 ? 1 : -1) * (kind.isSmall ? 13 : 10) * dt
             return nil
         }
         if mode == .swimming {
@@ -153,7 +169,7 @@ final class Duck {
         abs(px - x) < (kind.isSmall ? 7 : 10) && py > waterline - Double(kind.height) - 2 && py < waterline + 5
     }
 
-    func draw(on canvas: inout Canvas, waterline: Int, time: Double) {
+    func draw(on canvas: inout Canvas, waterline: Int, time: Double, tones: Tones) {
         var colors = kind.colors
         if (time + phase).truncatingRemainder(dividingBy: 4.7) < 0.2 { colors["k"] = colors["h"] }
         if mode == .sleeping { colors["k"] = kind.colors["k"] }
@@ -164,7 +180,7 @@ final class Duck {
         if mode == .sleeping {
             canvas.sprite(kind.asleep, x: left, y: bottom - kind.asleep.height, flipped: !facesRight, colors: colors)
             let rise = (time * 0.35 + phase).truncatingRemainder(dividingBy: 1)
-            canvas.text("Z", x: left + body.width + Int(rise * 3), y: bottom - kind.asleep.height - 4 - Int(rise * 6), color: Palette.flakeFar)
+            canvas.text("Z", x: left + body.width + Int(rise * 3), y: bottom - kind.asleep.height - 4 - Int(rise * 6), color: tones.faint)
         } else {
             canvas.sprite(body, x: left, y: bottom - body.height, flipped: !facesRight, colors: colors)
             let dips = mode == .eating && Int(time * 3) % 2 == 0
@@ -176,7 +192,7 @@ final class Duck {
 
         let above = bottom - kind.height - 8
         if heart > 0 {
-            canvas.sprite(Self.heartSprite, x: left + 4, y: above - Int((1 - heart) * 6), colors: ["#": care.isGrumpy ? Palette.flakeNear : Palette.red])
+            canvas.sprite(Self.heartSprite, x: left + 4, y: above - Int((1 - heart) * 6), colors: ["#": care.isGrumpy ? tones.faint : Palette.red])
         } else if care.isHungry, mode != .sleeping, (time + phase).truncatingRemainder(dividingBy: 14) < 4 {
             canvas.sprite(Self.breadSprite, x: left + 4, y: above, colors: ["#": rgb(0x8A6A3E), "+": rgb(0xC9A26A)])
         }

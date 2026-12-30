@@ -38,7 +38,7 @@ enum SystemWallpaper {
     private static func plainPicture() -> URL? {
         if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) { return file }
         var canvas = Canvas(width: 256, height: 256)
-        canvas.clear(Palette.sky)
+        canvas.clear(rgb(0x101011))
         guard let data = canvas.image().flatMap({ NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }) else { return nil }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

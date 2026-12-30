@@ -1,0 +1,287 @@
+import Foundation
+
+/// The pond of one screen: sky, waves, weather, plants and animals, drawn into a small canvas.
+final class PondScene {
+    private struct Wave {
+        let level: Double, height: Double, length: Double, speed: Double
+    }
+
+    static let maxCrumbs = 8
+    private static let maxParticles = 90
+
+    let width: Int
+    let height: Int
+    var isNight = false
+    var light = SkyLight(at: .now, town: nil) { didSet { mixTones() } }
+    var tint = 1.0 { didSet { mixTones() } }
+    var ducks: [Duck] = []
+    /// Scene coordinates of the pointer, or nil while it is on another screen.
+    var pointer: (x: Double, y: Double)?
+
+    private(set) var tones: Tones
+    private(set) var time = 0.0
+    private var canvas: Canvas
+    private var sky: Sky
+    private var nature: Nature
+    private var frog: Frog
+    private var ball: Ball?
+    private var particles: [Particle] = []
+    private var crumbs: [Crumb] = []
+    /// Counts down from 1 after a click on the sun.
+    private var rays = 0.0
+    private let leftEdge: Double
+    private let backWaves: [Wave]
+    private let frontWave: Wave
+    private let deepWaves: [Wave]
+
+    init(width: Int, height: Int, leftEdge: Int) {
+        self.width = width
+        self.height = height
+        self.leftEdge = Double(leftEdge)
+        canvas = Canvas(width: width, height: height)
+        let h = Double(height)
+        backWaves = [
+            Wave(level: h * 0.44, height: 5, length: 52, speed: 0.16),
+            Wave(level: h * 0.58, height: 4, length: 41, speed: -0.22),
+            Wave(level: h * 0.71, height: 3, length: 33, speed: 0.28),
+        ]
+        frontWave = Wave(level: h * 0.85, height: 1.6, length: 24, speed: 0.45)
+        deepWaves = [
+            Wave(level: h * 0.888, height: 1.2, length: 31, speed: 0.2),
+            Wave(level: h * 0.933, height: 1.2, length: 37, speed: -0.15),
+        ]
+        sky = Sky(width: width, height: height, horizon: h * 0.44)
+        nature = Nature(width: width, height: height, waterLevel: frontWave.level, leftEdge: leftEdge)
+        frog = Frog(pad: nature.padCount - 3)
+        tones = Tones(light: light, cloudiness: 0, tint: 1)
+    }
+
+    private func surface(_ wave: Wave, _ x: Double) -> Double {
+        wave.level + wave.height * (sin(x / wave.length + time * wave.speed) + 0.5 * sin(x / (wave.length * 0.43) - time * wave.speed * 1.7))
+    }
+
+    func waterline(_ x: Double) -> Double { surface(frontWave, x) }
+
+    private var horizon: Double { backWaves[0].level }
+    private var range: ClosedRange<Double> { leftEdge + 12...Double(width) - 12 }
+    private var lightCenter: (x: Int, y: Int) { light.center(width: width, height: height, leftEdge: leftEdge, horizon: horizon) }
+
+    // MARK: Conditions
+
+    func setWeather(falling: Sky.Falling, clouds: Int) {
+        sky.falling = falling
+        sky.cloudCount = min(clouds, Sky.maxClouds)
+        mixTones()
+    }
+
+    private func mixTones() {
+        tones = Tones(light: light, cloudiness: Double(sky.cloudCount) / Double(Sky.maxClouds), tint: tint)
+    }
+
+    func setBall(_ isThere: Bool) {
+        if isThere, ball == nil { ball = Ball(x: Double(width) * 0.6) } else if !isThere { ball = nil }
+    }
+
+    func fillPond(with cares: [DuckCare]) {
+        ducks = cares.enumerated().map { index, care in
+            Duck(kind: DuckKind.flock[index % DuckKind.flock.count], care: care, x: .random(in: Double(width) * 0.35...Double(width) * 0.75))
+        }
+    }
+
+    // MARK: Play
+
+    /// Everything in the pond answers to a click in its own way. A click on the open pond throws a piece of bread.
+    func click(x: Double, y: Double) {
+        let water = waterline(x), spots = nature.frogSpots(waterline: waterline)
+        if let duck = ducks.last(where: { $0.contains(x, y, waterline: waterline($0.x)) }) {
+            duck.pet(at: time)
+        } else if ball?.contains(x, y) == true {
+            kickBall(fromX: x)
+        } else if frog.contains(x, y) {
+            let next = spots.indices.filter { $0 != frog.pad }.min { abs(spots[$0].x - frog.x) < abs(spots[$1].x - frog.x) }
+            if let next { leap(to: next, spots: spots) }
+        } else if let pad = nature.pad(atX: x, y: y, waterline: waterline) {
+            leap(to: pad, spots: spots)
+        } else if nature.rustle(atX: x, y: y, waterline: waterline) {
+            releaseInsects(x: x, y: y)
+        } else if hypot(x - Double(lightCenter.x), y - Double(lightCenter.y)) < Double(SkyLight.radius + 2), y < horizon {
+            if light.isDay { rays = 1 } else { shootStar() }
+        } else if let cloud = sky.cloud(atX: x, y: y) {
+            shower(from: cloud)
+        } else if y > water + 5 {
+            add(Particle.bubbles(x: x, y: y, count: 7, color: tones.crest))
+            nature.scareFish(fromX: x)
+        } else if y > horizon {
+            dropCrumb(x: x, y: y)
+        } else {
+            blowWind(x: x, y: y)
+        }
+    }
+
+    func feedAll() {
+        for duck in ducks { dropCrumb(x: duck.x + .random(in: -14...14), y: waterline(duck.x) - 40) }
+    }
+
+    func kickBall(fromX x: Double? = nil) {
+        ball?.kick(fromX: x ?? (Bool.random() ? 0 : Double(width)), time: time)
+        ducks.forEach { $0.startle(at: time) }
+    }
+
+    /// Something small happens by itself, for the screen saver, where nobody can click.
+    func surprise() {
+        switch Int.random(in: 0..<5) {
+        case 0: feedAll()
+        case 1: kickBall()
+        case 2: click(x: Double(lightCenter.x), y: Double(lightCenter.y))
+        case 3: click(x: .random(in: leftEdge...Double(width)), y: Double(height) * 0.95)
+        default: blowWind(x: .random(in: leftEdge...Double(width)), y: horizon * .random(in: 0.1...0.8))
+        }
+    }
+
+    func wakeAll() { ducks.forEach { $0.startle(at: time) } }
+
+    func sleepAll() {
+        crumbs = []
+        particles = []
+        rays = 0
+        ducks.forEach { $0.sleep(until: time + 30) }
+    }
+
+    private func dropCrumb(x: Double, y: Double) {
+        guard !ducks.isEmpty, crumbs.count < Self.maxCrumbs else { return }
+        let x = min(max(x, range.lowerBound), range.upperBound)
+        crumbs.append(Crumb(x: x, y: min(y, waterline(x) - 1)))
+        ducks.forEach { $0.startle(at: time) }
+    }
+
+    private func leap(to pad: Int, spots: [(x: Double, y: Double)]) {
+        guard frog.isResting, pad != frog.pad else { return }
+        splash(x: frog.x, y: frog.y, count: 4)
+        frog.leap(to: pad, spots: spots)
+    }
+
+    private func releaseInsects(x: Double, y: Double) {
+        let isBright = tones.day > 0.5
+        add((0..<4).map { _ in
+            Particle(
+                kind: .insect, x: x + .random(in: -8...8), y: y - .random(in: 0...12), vx: .random(in: -10...10), vy: .random(in: -9 ... -3),
+                life: .random(in: 6...11), color: isBright ? Palette.blue : Palette.amber, width: isBright ? 2 : 1, blinks: !isBright)
+        })
+    }
+
+    private func shootStar() {
+        let x = Double.random(in: leftEdge + 20...Double(width) * 0.7), y = Double.random(in: 6...max(8, horizon * 0.4))
+        add((0..<9).map { i in
+            Particle(
+                kind: .streak, x: x - Double(i) * 3, y: y - Double(i), vx: 120, vy: 40, life: 1.1, color: mix(rgb(0xC9C9CC), tones.sky, Double(i) / 9),
+                width: 3)
+        })
+    }
+
+    private func shower(from cloud: (x: Double, y: Double, width: Double)) {
+        let isCold = sky.falling == .snow
+        add((0..<24).map { _ in
+            Particle(
+                kind: .drop, x: cloud.x + .random(in: -0.45...0.45) * cloud.width, y: cloud.y + 3 + .random(in: 0...26), vx: 0, vy: isCold ? 4 : 30,
+                life: 5, color: isCold ? tones.snow.near : tones.rain.near, height: isCold ? 1 : 3)
+        })
+    }
+
+    private func blowWind(x: Double, y: Double) {
+        let side = x < Double(width) / 2 ? 1.0 : -1.0
+        sky.blow(side * 34)
+        add((0..<5).map { i in
+            Particle(
+                kind: .streak, x: x + .random(in: -20...20), y: y + Double(i - 2) * 5, vx: side * .random(in: 50...80), vy: 0, life: .random(in: 0.5...1.1),
+                color: tones.cloud, width: .random(in: 8...18))
+        })
+    }
+
+    private func splash(x: Double, y: Double, count: Int) { add(Particle.splash(x: x, y: y, count: count, color: tones.crest)) }
+
+    private func add(_ new: [Particle]) { particles += new.prefix(Self.maxParticles - particles.count) }
+
+    // MARK: Motion
+
+    func step(_ dt: Double) {
+        time += dt
+        rays = max(0, rays - dt / 2.5)
+        sky.step(dt, time: time, waterline: waterline)
+        nature.step(dt)
+        for i in particles.indices { particles[i].step(dt, floor: waterline(particles[i].x)) }
+        particles.removeAll { $0.life <= 0 }
+        if let wet = frog.step(dt, time: time, spots: nature.frogSpots(waterline: waterline)) { splash(x: wet.x, y: wet.y - 5, count: 8) }
+        if let x = ball?.x, ball?.step(dt, water: waterline(x), range: range) == true { splash(x: x, y: waterline(x), count: 6) }
+        stepCrumbs(dt)
+        stepDucks(dt)
+    }
+
+    private func stepCrumbs(_ dt: Double) {
+        for crumb in crumbs {
+            crumb.age += dt
+            let water = waterline(crumb.x)
+            if crumb.isFloating {
+                crumb.y = water
+            } else {
+                crumb.y += 45 * dt
+                crumb.isFloating = crumb.y >= water
+            }
+        }
+        crumbs.removeAll { $0.age > 45 }
+    }
+
+    private func stepDucks(_ dt: Double) {
+        var free = crumbs
+        let toy = ball.flatMap { $0.playUntil > time ? $0.x : nil }
+        for duck in ducks {
+            let nearest = free.min { abs($0.x - duck.x) < abs($1.x - duck.x) }
+            if duck.mode != .sleeping, let nearest { free.removeAll { $0 === nearest } }
+            let others = ducks.filter { $0 !== duck }.map(\.x)
+            let event = duck.step(dt, time: time, range: range, others: others, crumb: nearest, toy: toy, pointer: pointer, isNight: isNight)
+            switch event {
+            case .ate(let crumb): crumbs.removeAll { $0 === crumb }
+            case .reachedToy: if ball?.isMovable == true { ball?.nudge(toRight: duck.facesRight) }
+            case nil: break
+            }
+        }
+    }
+
+    // MARK: Drawing
+
+    func render() -> Canvas {
+        canvas.clear(tones.sky)
+        sky.drawStars(on: &canvas, tones: tones, time: time)
+        light.draw(on: &canvas, at: lightCenter, tones: tones, rays: rays)
+        sky.drawClouds(on: &canvas, tones: tones)
+        for (wave, color) in zip(backWaves, tones.backWaves) { drawWave(wave, color) }
+        sky.drawFalling(on: &canvas, tones: tones)
+        nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind)
+        for duck in ducks { duck.draw(on: &canvas, waterline: Int(waterline(duck.x)), time: time, tones: tones) }
+        ball?.draw(on: &canvas)
+        let surface = drawWave(frontWave, tones.water)
+        for (wave, color) in zip(deepWaves, tones.deepWater) { drawWave(wave, color) }
+        nature.drawUnderWater(on: &canvas, tones: tones, time: time)
+        for (x, y) in surface.enumerated() where !isBehindAnimal(x) { canvas.fill(x, y, 1, 1, tones.crest) }
+        nature.drawPads(on: &canvas, tones: tones, waterline: waterline)
+        frog.draw(on: &canvas, time: time)
+        for crumb in crumbs { canvas.fill(Int(crumb.x), Int(crumb.y) - 1, 2, 2, rgb(0xC9A26A)) }
+        for particle in particles { particle.draw(on: &canvas) }
+        return canvas
+    }
+
+    /// Fills whole rows below the lowest point of the wave, which is much faster than column by column.
+    @discardableResult
+    private func drawWave(_ wave: Wave, _ color: Pixel) -> [Int] {
+        let tops = (0..<width).map { Int(surface(wave, Double($0))) }
+        let lowest = tops.max() ?? height
+        for (x, top) in tops.enumerated() { canvas.fill(x, top, 1, lowest - top, color) }
+        canvas.fill(0, lowest, width, height - lowest, color)
+        return tops
+    }
+
+    /// The bright crest would cut through a swimming duck and the ball.
+    private func isBehindAnimal(_ x: Int) -> Bool {
+        if let ball, abs(Double(x) - ball.x) < 3 { return true }
+        return ducks.contains { abs(Double(x) - $0.x) < ($0.kind.isSmall ? 4 : 6) }
+    }
+}

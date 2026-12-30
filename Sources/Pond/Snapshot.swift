@@ -1,7 +1,9 @@
 import AppKit
+import SwiftUI
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
-/// `Pond --snapshot out.png [snow|rain|clear] [hungry] [sleeping] [feeding] [petting] [saver] [empty] [laptop] [night]`
+/// `Pond --snapshot out.png [snow|rain|clear|cloudy] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
+/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings` for the settings window.
 struct Snapshot {
     private let path: String
     private let flags: Set<String>
@@ -13,32 +15,22 @@ struct Snapshot {
     }
 
     func write() {
+        if flags.contains("settings") { return writeSettings() }
         let screen = flags.contains("laptop") ? (width: 1470, height: 956) : (width: 2560, height: 1440)
-        let pixel = Int(Wallpaper.pixel), inset = 80 / pixel, isEmpty = flags.contains("empty")
+        let settings = sampleSettings(), now = Date.now, isEmpty = flags.contains("empty")
+        let pixel = settings.pixelSize.rawValue, inset = 80 / pixel
         let scene = PondScene(width: screen.width / pixel, height: screen.height / pixel, leftEdge: inset)
-        let code = flags.contains("rain") ? 61 : flags.contains("clear") ? 0 : 73
-        let weather = Weather(temperature: -3, code: code, isDay: !flags.contains("night"))
-        scene.light = SkyLight(isDay: weather.isDay, progress: weather.isDay ? 0.3 : 0.75)
-        scene.falling = isEmpty ? .nothing : weather.falling
         scene.fillPond(with: DuckKind.flock.map { _ in flags.contains("hungry") ? DuckCare(fullness: 0.1, affection: 0.1) : DuckCare() })
         for (duck, x) in zip(scene.ducks, [0.36, 0.48, 0.55, 0.66, 0.73]) { duck.x = Double(scene.width) * x }
-        // Hungry ducks ask for bread only now and then, so that picture needs more time.
-        for _ in 0..<(flags.contains("hungry") ? 100 : 40) { scene.step(1.0 / 8) }
-        if flags.contains("sleeping") || flags.contains("saver") { scene.sleepAll() }
-        if flags.contains("feeding") {
-            scene.feedAll()
-            for _ in 0..<14 { scene.step(1.0 / 8) }
-        }
-        if flags.contains("petting") {
-            for duck in scene.ducks { duck.pet(at: scene.time) }
-            for _ in 0..<3 { scene.step(1.0 / 8) }
-        }
-        let now = Date.now
+        scene.apply(settings, now: now)
+        if flags.contains("dawn") { scene.light = SkyLight(isDay: true, progress: 0.06, distance: 900) }
+        act(on: scene)
+
         let panel = InfoPanel.make(
-            now: now, settings: Settings(), weather: isEmpty ? .noTown : .known(weather), meeting: isEmpty ? nil : now.addingTimeInterval(flags.contains("rain") ? 700 : 9000),
-            battery: isEmpty ? nil : Battery(percent: flags.contains("rain") ? 14 : 78, isDischarging: true), saving: flags.contains("saver"))
+            now: now, settings: settings, meeting: isEmpty ? nil : now.addingTimeInterval(flags.contains("rain") ? 700 : 9000),
+            battery: isEmpty ? nil : Battery(percent: flags.contains("rain") ? 14 : 78, isDischarging: true), tones: scene.tones)
         let info = panel.render().canvas
-        let origin = Wallpaper.panelOrigin(scene: scene, inset: inset)
+        let origin = InfoPanel.origin(scene: scene, inset: inset)
 
         let width = scene.width * pixel, height = scene.height * pixel
         guard let context = CGContext(
@@ -47,7 +39,59 @@ struct Snapshot {
         context.interpolationQuality = .none
         context.draw(pond, in: CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(text, in: CGRect(x: origin.x * pixel, y: height - (origin.y + info.height) * pixel, width: info.width * pixel, height: info.height * pixel))
-        guard let image = context.makeImage() else { return }
-        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        if let image = context.makeImage() { save(NSBitmapImageRep(cgImage: image)) }
+    }
+
+    private func sampleSettings() -> Settings {
+        let settings = Settings(values: [:]), isDay = !flags.contains("night")
+        let code = flags.contains("rain") ? 61 : flags.contains("snow") ? 73 : flags.contains("cloudy") ? 3 : 1
+        settings.skyMode = isDay ? .day : .night
+        settings.tint = flags.contains("gray") ? .gray : flags.contains("strong") ? .strong : .slight
+        settings.isSaving = flags.contains("saver")
+        guard !flags.contains("empty") else { return settings }
+        settings.town = Town(name: "Berlin", country: "Germany", latitude: 52.52, longitude: 13.41)
+        settings.weather = Weather(temperature: 3, code: code, isDay: isDay)
+        return settings
+    }
+
+    private func act(on scene: PondScene) {
+        func run(_ steps: Int) { for _ in 0..<steps { scene.step(1.0 / 8) } }
+        // Hungry ducks ask for bread only now and then, so that picture needs more time.
+        run(flags.contains("hungry") ? 100 : 40)
+        if flags.contains("sleeping") || flags.contains("saver") { scene.sleepAll() }
+        if flags.contains("feeding") {
+            scene.feedAll()
+            run(14)
+        }
+        if flags.contains("petting") {
+            for duck in scene.ducks { duck.pet(at: scene.time) }
+            run(3)
+        }
+        if flags.contains("playing") {
+            // One click each on the open sky, the reeds, a pad next to the frog and the deep water.
+            let width = Double(scene.width), height = Double(scene.height)
+            scene.click(x: width * 0.5, y: 12)
+            scene.click(x: width * 0.86, y: scene.waterline(width * 0.86) - 10)
+            scene.click(x: width * 0.75 + 28, y: scene.waterline(width * 0.75 + 28) - 1)
+            scene.click(x: width * 0.3, y: height * 0.95)
+            scene.kickBall()
+            run(4)
+        }
+    }
+
+    private func writeSettings() {
+        let settings = sampleSettings(), view = NSHostingView(rootView: SettingsView(app: App(), settings: settings))
+        view.frame.size = NSSize(width: 460, height: 1010)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now + 0.5)
+        guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: picture)
+        save(picture)
+    }
+
+    private func save(_ picture: NSBitmapImageRep) {
+        try? picture.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 }

@@ -1,0 +1,87 @@
+import Foundation
+
+/// Clock and info line, in pond pixels. Equal panels look the same, so nothing is drawn while nothing changes.
+struct InfoPanel: Equatable {
+    enum Action { case setTown, toggleSaver }
+
+    struct Entry: Equatable {
+        let icon: Icon
+        let color: Pixel
+        let text: String
+        let textColor: Pixel
+        var action: Action?
+    }
+
+    let clock: String
+    let clockColor: Pixel
+    let entries: [Entry]
+
+    private static let iconGap = 4, entryGap = 14, lineGap = 11
+    static let height = PixelFont.large.height + lineGap + Icon.size
+
+    private static func width(_ entry: Entry) -> Int { Icon.size + iconGap + PixelFont.small.width(entry.text) }
+
+    func render() -> (canvas: Canvas, areas: [(x: Range<Int>, action: Action)]) {
+        let line = entries.reduce(0) { $0 + Self.width($1) + Self.entryGap }
+        var canvas = Canvas(width: max(1, line, PixelFont.large.width(clock)), height: Self.height)
+        canvas.text(clock, x: 0, y: 0, font: .large, color: clockColor)
+
+        var x = 0, areas: [(x: Range<Int>, action: Action)] = []
+        let y = Self.height - Icon.size
+        for entry in entries {
+            canvas.icon(entry.icon, x: x, y: y, color: entry.color)
+            canvas.text(entry.text, x: x + Icon.size + Self.iconGap, y: y + (Icon.size - PixelFont.small.height) / 2, color: entry.textColor)
+            if let action = entry.action { areas.append((x - 4..<x + Self.width(entry) + 4, action)) }
+            x += Self.width(entry) + Self.entryGap
+        }
+        return (canvas, areas)
+    }
+
+    /// The lower left corner of the pond, above the water.
+    static func origin(scene: PondScene, inset: Int) -> (x: Int, y: Int) { (inset + 20, Int(scene.waterline(0)) - 24 - height) }
+}
+
+extension InfoPanel {
+    static func make(now: Date, settings: Settings, meeting: Date?, battery: Battery?, tones: Tones) -> InfoPanel {
+        var entries: [Entry] = []
+        if settings.shows(.weather) { entries.append(entry(settings.weatherState(now: now), tones)) }
+        if settings.shows(.date) {
+            entries.append(Entry(icon: .calendar, color: Palette.red, text: dateFormat.string(from: now).uppercased(), textColor: tones.text))
+        }
+        if settings.shows(.meeting), let meeting {
+            let minutes = Int((meeting.timeIntervalSince(now) / 60).rounded(.up))
+            entries.append(Entry(
+                icon: .clock, color: Palette.violet, text: minutes > 15 ? timeFormat.string(from: meeting) : minutes > 0 ? "IN \(minutes) MIN" : "NOW",
+                textColor: minutes > 15 ? tones.text : Palette.amber))
+        }
+        if settings.shows(.battery), let battery { entries.append(entry(battery, isSaving: settings.isSaving, tones)) }
+        return InfoPanel(clock: settings.shows(.clock) ? timeFormat.string(from: now) : "", clockColor: tones.clock, entries: entries)
+    }
+
+    private static func entry(_ state: WeatherState, _ tones: Tones) -> Entry {
+        switch state {
+        case .noTown: Entry(icon: .cloud, color: Palette.cloud, text: "SET TOWN", textColor: tones.text, action: .setTown)
+        case .unknown: Entry(icon: .cloud, color: tones.faint, text: "-", textColor: tones.text)
+        case .known(let weather): Entry(icon: weather.icon, color: weather.color, text: "\(Int(weather.temperature.rounded()))°", textColor: tones.text)
+        }
+    }
+
+    /// Bars while the pond moves, a green leaf in the battery while it saves energy.
+    private static func entry(_ battery: Battery, isSaving: Bool, _ tones: Tones) -> Entry {
+        let isLow = battery.percent <= 20
+        let bars: Icon = isLow ? .batteryLow : battery.percent <= 70 ? .batteryMedium : .batteryFull
+        return Entry(
+            icon: isSaving ? .batterySaver : bars, color: isSaving ? Palette.green : isLow ? Palette.red : tones.text, text: "\(battery.percent)%",
+            textColor: isSaving ? Palette.green : isLow ? Palette.red : tones.text, action: .toggleSaver)
+    }
+
+    private static func format(_ pattern: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = pattern
+        return formatter
+    }
+
+    private static let timeFormat = format("HH:mm")
+    private static let dateFormat = format("EEE d MMM")
+}

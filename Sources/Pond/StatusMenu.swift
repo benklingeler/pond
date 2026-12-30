@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 /// The duck in the menu bar. The menu is built each time it opens, so it always shows the current state.
 final class StatusMenu: NSObject, NSMenuDelegate {
@@ -27,40 +26,18 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let app = app
         menu.items = [
             command("Feed the ducks") { app.feedDucks() },
-            submenu("Ducks", (1...DuckKind.flock.count).map { count in
-                command("\(count)", checked: app.duckCount == count) { app.setDuckCount(count) }
-            }),
+            command("Kick the ball") { app.kickBall() },
             .separator(),
-            .sectionHeader(title: "Battery saver"),
-        ]
-        menu.items += Settings.Saver.allCases.map { saver in
-            command(saver.rawValue, checked: app.settings.saver == saver) { app.setSaver(saver) }
-        }
-        menu.items += [
-            .separator(),
-            submenu("Show", Settings.Info.allCases.map { info in
-                command(info.rawValue, checked: app.settings.shows(info)) { app.toggle(info) }
-            }),
-            command(app.settings.town.map { "Town: \($0.label)" } ?? "Set town") { app.askForTown() },
-        ]
-        if app.settings.shows(.meeting), app.meetings.access != .fullAccess {
-            menu.addItem(command("Allow calendar access") { [meetings = app.meetings] in
-                if meetings.access == .notDetermined { return meetings.requestAccess() }
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
-            })
-        }
-        menu.items += [
-            .separator(),
+            command("Battery saver", checked: app.settings.isSaving) { app.settings.isSaving.toggle() },
             command("Pause", checked: app.isPaused) { app.togglePause() },
-            command("Start at login", checked: SMAppService.mainApp.status == .enabled) { app.toggleLogin() },
-            command("Weather data by Open-Meteo.com") { NSWorkspace.shared.open(URL(string: "https://open-meteo.com/")!) },
             .separator(),
-            command("Quit Pond") { NSApp.terminate(nil) },
+            command("Settings…", key: ",") { app.showSettings() },
+            command("Quit Pond", key: "q") { NSApp.terminate(nil) },
         ]
     }
 
-    private func command(_ title: String, checked: Bool = false, run: @escaping () -> Void) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(chosen), keyEquivalent: "")
+    private func command(_ title: String, checked: Bool = false, key: String = "", run: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(chosen), keyEquivalent: key)
         item.target = self
         item.representedObject = Command(run: run)
         item.state = checked ? .on : .off
@@ -68,13 +45,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func chosen(_ item: NSMenuItem) { (item.representedObject as? Command)?.run() }
-
-    private func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
-        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu()
-        menu.items = items
-        parent.submenu = menu
-        return parent
-    }
 
     private static func icon() -> NSImage {
         var canvas = Canvas(width: 16, height: 16)

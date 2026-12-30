@@ -5,17 +5,8 @@ typealias Pixel = UInt32
 
 func rgb(_ hex: UInt32) -> Pixel { 0xFF00_0000 | hex }
 
+/// The colors that are the same by day and by night. The others are in `Tones`.
 enum Palette {
-    static let sky = rgb(0x101011)
-    static let backWaves = [rgb(0x131315), rgb(0x161618), rgb(0x19191B)]
-    static let water = rgb(0x1C1D20)
-    static let deepWater = [rgb(0x191A1D), rgb(0x16171A)]
-    static let crest = rgb(0x35353A)
-    static let flakeFar = rgb(0x3B3B3E)
-    static let flakeNear = rgb(0x5C5C60)
-    static let text = rgb(0x7C7C82)
-    static let clock = rgb(0x6A6A70)
-
     static let amber = rgb(0xD8A24A)
     static let red = rgb(0xC4605A)
     static let green = rgb(0x7DA871)
