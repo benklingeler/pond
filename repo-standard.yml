@@ -1,0 +1,38 @@
+# Which version of the repo standard applies here, and what is different on purpose.
+standard: 2
+host: github
+owner: own
+visibility: public
+ships: artifact # a Mac app and a screen saver that Homebrew builds from the tag
+ui: true
+personal_data: false # nothing reaches the maintainer. Town, calendar and battery are used on the Mac of the user
+
+commands:
+  setup: scripts/setup.sh
+  dev: scripts/install.sh
+  test: scripts/test.sh
+  check: scripts/check.sh
+
+# Only for tools that the audit does not find by itself: item and tool.
+tools: {}
+
+# Items of the group "if relevant": true or false. An item left out is still open.
+relevant:
+  decisions: false # nothing here is hard to reverse, and the limits are explained in the README
+  brand: true
+  skills: false
+  drift-check: true # scripts/check-docs.sh, run by scripts/check.sh
+  upgrade-notes: false # no breaking release so far
+  runtime-version: true # the settings window
+  toolchain: true # .swift-version, and the Xcode in .github/workflows/ci.yml
+  smoke-test: true # scripts/test.sh lets the app and the screen saver draw
+  ci: true
+  secret-scan: true
+  branch-protection: true # a ruleset on GitHub
+  data: false # see personal_data
+  archive: false
+
+# Item and reason.
+exceptions:
+  env-example: No variables and no secrets. All settings are in the settings window
+  provenance: No release files. Homebrew builds from the source archive of the tag, and the formula holds its SHA-256
