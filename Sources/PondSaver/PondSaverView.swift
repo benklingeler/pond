@@ -4,8 +4,6 @@ import ScreenSaver
 /// none of them.
 @objc(PondSaverView)
 final class PondSaverView: ScreenSaverView {
-    private static let framesPerSecond = 8.0
-
     private var pond: PondView?
     private var settings = Settings(values: [:])
     private var timer: Timer?
@@ -31,7 +29,7 @@ final class PondSaverView: ScreenSaverView {
         guard timer == nil else { return }
         buildPond()
         // Its own timer, because macOS does not call `animateOneFrame` reliably.
-        let timer = Timer(timeInterval: 1 / Self.framesPerSecond, target: self, selector: #selector(nextFrame), userInfo: nil, repeats: true)
+        let timer = Timer(timeInterval: 1 / PondScene.framesPerSecond, target: self, selector: #selector(nextFrame), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -85,7 +83,7 @@ final class PondSaverView: ScreenSaverView {
             pond.scene.apply(settings, now: now)
             pond.show(InfoPanel.make(now: now, settings: settings, meeting: nil, battery: Battery.read(), tones: pond.scene.tones))
         }
-        pond.scene.step(1 / Self.framesPerSecond)
+        pond.scene.step(1 / PondScene.framesPerSecond)
         if pond.scene.time > nextSurprise {
             nextSurprise = pond.scene.time + .random(in: 15...40)
             pond.scene.surprise()

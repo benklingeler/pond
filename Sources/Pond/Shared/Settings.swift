@@ -72,7 +72,6 @@ final class Settings {
     @ObservationIgnored private let values: [String: Any]
 
     init(values: [String: Any], save: @escaping (String, Any?) -> Void = { _, _ in }) {
-        func decoded<T: Decodable>(_ type: T.Type, _ key: String) -> T? { (values[key] as? Data).flatMap { try? JSONDecoder().decode(type, from: $0) } }
         self.values = values
         self.save = save
         isSaving = values["saving"] as? Bool ?? false
@@ -86,9 +85,13 @@ final class Settings {
         displays = (values["displays"] as? String).flatMap(Displays.init) ?? .all
         hasBall = values["ball"] as? Bool ?? true
         hidden = Set((values["hidden"] as? [String] ?? []).compactMap(Info.init))
-        town = decoded(Town.self, "town")
-        weather = decoded(Weather.self, "weather")
+        town = Self.decoded(Town.self, values["town"])
+        weather = Self.decoded(Weather.self, values["weather"])
         duckCount = values["duckCount"] as? Int ?? 3
+    }
+
+    private static func decoded<T: Decodable>(_ type: T.Type, _ value: Any?) -> T? {
+        (value as? Data).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
     /// What a new user starts with, taken from the Mac. The defaults above are for users of versions without these settings.
@@ -123,10 +126,15 @@ final class Settings {
 
     /// The ducks as they are now, including the time that passed since they were saved.
     func loadDucks(now: Date) -> [DuckCare] {
-        let saved = (values["ducks"] as? Data).flatMap { try? JSONDecoder().decode([DuckCare].self, from: $0) } ?? []
+        let saved = Self.decoded([DuckCare].self, values["ducks"]) ?? []
         let passed = max(0, now.timeIntervalSince1970 - (values["ducksSaved"] as? Double ?? 0))
         saved.forEach { $0.pass(passed) }
-        return saved.prefix(duckCount) + (0..<max(0, duckCount - saved.count)).map { _ in DuckCare() }
+        return ducks(from: saved)
+    }
+
+    /// As many ducks as the settings ask for: these, and new ones if there are too few.
+    func ducks(from cares: [DuckCare]) -> [DuckCare] {
+        cares.prefix(duckCount) + (0..<max(0, duckCount - cares.count)).map { _ in DuckCare() }
     }
 
     func save(ducks: [DuckCare], now: Date) {

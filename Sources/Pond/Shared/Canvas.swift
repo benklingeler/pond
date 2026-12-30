@@ -39,6 +39,13 @@ struct Canvas {
         for row in y0..<y1 { set(row * width + x0, x1 - x0, color) }
     }
 
+    mutating func disc(_ x: Int, _ y: Int, radius: Int, _ color: Pixel) {
+        for row in -radius...radius {
+            let half = Int((pow(Double(radius) + 0.5, 2) - Double(row * row)).squareRoot())
+            fill(x - half, y + row, half * 2 + 1, 1, color)
+        }
+    }
+
     private mutating func set(_ start: Int, _ count: Int, _ color: Pixel) {
         if count < 8 {
             for i in start..<start + count { pixels[i] = color }

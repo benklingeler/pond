@@ -58,7 +58,7 @@ struct Snapshot {
     }
 
     private func act(on scene: PondScene) {
-        func run(_ steps: Int) { for _ in 0..<steps { scene.step(1.0 / 8) } }
+        func run(_ steps: Int) { for _ in 0..<steps { scene.step(1 / PondScene.framesPerSecond) } }
         // Hungry ducks ask for bread only now and then, so that picture needs more time.
         run(flags.contains("hungry") ? 100 : 40)
         if flags.contains("sleeping") || flags.contains("saver") { scene.sleepAll() }

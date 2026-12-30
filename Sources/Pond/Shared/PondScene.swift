@@ -6,6 +6,8 @@ final class PondScene {
         let level: Double, height: Double, length: Double, speed: Double
     }
 
+    /// How often `step` is called while the pond moves.
+    static let framesPerSecond = 8.0
     private static let maxCrumbs = 8
     private static let maxParticles = 90
 

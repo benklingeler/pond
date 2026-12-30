@@ -30,11 +30,7 @@ enum Brand {
         var canvas = Canvas(width: size, height: size)
         canvas.clear(night)
         if !isSmall {
-            let radius = 6, x = 22, y = 8
-            for row in -radius...radius {
-                let half = Int((pow(Double(radius) + 0.5, 2) - Double(row * row)).squareRoot())
-                canvas.fill(x - half, y + row, half * 2 + 1, 1, rgb(0x5B5C64))
-            }
+            canvas.disc(22, 8, radius: 6, rgb(0x5B5C64))
             for (x, y, width) in [(20, 5, 2), (24, 8, 2), (21, 10, 1)] { canvas.fill(x, y, width, 1, rgb(0x484951)) }
             for (x, y) in [(5, 5), (11, 9), (4, 14), (14, 3), (29, 17)] { canvas.fill(x, y, 1, 1, rgb(0x8C8C92)) }
         }

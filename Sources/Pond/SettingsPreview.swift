@@ -12,8 +12,6 @@ struct SettingsPreview: NSViewRepresentable {
 }
 
 final class PreviewPond: NSView {
-    private static let framesPerSecond = 8.0
-
     private let settings: Settings
     private let meeting: () -> Date?
     private let setTown: () -> Void
@@ -43,7 +41,7 @@ final class PreviewPond: NSView {
         timer?.invalidate()
         timer = nil
         guard window != nil else { return }
-        let timer = Timer(timeInterval: 1 / Self.framesPerSecond, repeats: true) { [weak self] timer in
+        let timer = Timer(timeInterval: 1 / PondScene.framesPerSecond, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             MainActor.assumeIsolated { self.nextFrame() }
         }
@@ -68,9 +66,9 @@ final class PreviewPond: NSView {
         guard let pond else { return }
         let now = Date.now, scene = pond.scene
         if scene.ducks.count != settings.duckCount {
-            scene.fillPond(with: (0..<settings.duckCount).map { _ in DuckCare() })
+            scene.fillPond(with: settings.ducks(from: []))
             // They start anywhere, so they get a moment to swim apart.
-            for _ in 0..<40 { scene.step(1 / Self.framesPerSecond) }
+            for _ in 0..<40 { scene.step(1 / PondScene.framesPerSecond) }
             wasSaving = false
         }
         if settings.isSaving != wasSaving {
@@ -82,7 +80,7 @@ final class PreviewPond: NSView {
             batteryRead = now
         }
         scene.apply(settings, now: now)
-        if !settings.isSaving { scene.step(1 / Self.framesPerSecond) }
+        if !settings.isSaving { scene.step(1 / PondScene.framesPerSecond) }
         pond.show(InfoPanel.make(now: now, settings: settings, meeting: settings.shows(.meeting) ? meeting() : nil, battery: battery, tones: scene.tones))
         pond.drawPond()
     }

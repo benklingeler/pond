@@ -2,7 +2,6 @@ import AppKit
 import IOKit.ps
 
 final class App: NSObject, NSApplicationDelegate {
-    private static let framesPerSecond = 8.0
     /// How long the pond moves after a click while the battery saver is on.
     private static let saverWakeSeconds = 20.0
 
@@ -130,7 +129,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func updateMotion() {
         if isMoving, frameTimer == nil {
-            let timer = Timer(timeInterval: 1 / Self.framesPerSecond, target: self, selector: #selector(nextFrame), userInfo: nil, repeats: true)
+            let timer = Timer(timeInterval: 1 / PondScene.framesPerSecond, target: self, selector: #selector(nextFrame), userInfo: nil, repeats: true)
             timer.tolerance = 0.03
             RunLoop.main.add(timer, forMode: .common)
             frameTimer = timer
@@ -155,7 +154,7 @@ final class App: NSObject, NSApplicationDelegate {
         for wallpaper in wallpapers where wallpaper.isVisible {
             wallpaper.scene.pointer = wallpaper.pondPoint(pointer)
             wallpaper.hover(isPointerFree && pressed == nil ? pointer : nil)
-            wallpaper.scene.step(1 / Self.framesPerSecond)
+            wallpaper.scene.step(1 / PondScene.framesPerSecond)
             wallpaper.drawPond()
         }
         if settings.isSaving, awakeUntil <= .now { updateMotion() }
@@ -291,7 +290,7 @@ final class App: NSObject, NSApplicationDelegate {
             return
         case "pixel", "displays": return buildWallpapers()
         case "duckCount":
-            cares = cares.prefix(settings.duckCount) + (0..<max(0, settings.duckCount - cares.count)).map { _ in DuckCare() }
+            cares = settings.ducks(from: cares)
             saveDucks()
             for wallpaper in wallpapers {
                 wallpaper.scene.fillPond(with: cares)

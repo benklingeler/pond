@@ -64,14 +64,8 @@ struct SkyLight {
     func draw(on canvas: inout Canvas, at center: (x: Int, y: Int), tones: Tones, rays: Double, isHovered: Bool) {
         let (x, y) = center, growth = isHovered ? 2 : 0
         let color = isDay ? tones.sun : isHovered ? mix(tones.moon, rgb(0xFFFFFF), 0.1) : tones.moon
-        func disc(_ radius: Int, _ color: Pixel) {
-            for row in -radius...radius {
-                let half = Int((pow(Double(radius) + 0.5, 2) - Double(row * row)).squareRoot())
-                canvas.fill(x - half, y + row, half * 2 + 1, 1, color)
-            }
-        }
-        if isDay { for (radius, ring) in zip([104, 68, 38], tones.halo) { disc(radius, ring) } }
-        disc(Self.radius + growth, color)
+        if isDay { for (radius, ring) in zip([104, 68, 38], tones.halo) { canvas.disc(x, y, radius: radius, ring) } }
+        canvas.disc(x, y, radius: Self.radius + growth, color)
         if isDay {
             guard rays > 0 else { return }
             let length = Int(7 * sin(.pi * rays)) + 1
