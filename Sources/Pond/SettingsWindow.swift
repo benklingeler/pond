@@ -139,6 +139,7 @@ private struct ChipStyle: ToggleStyle {
 
 struct SettingsView: View {
     static let previewHeight = 196.0
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 
     @Bindable var settings: Settings
     @Bindable var state: SettingsState
@@ -155,6 +156,8 @@ struct SettingsView: View {
                 Section {
                     moreButton
                     if state.showsMore { more }
+                } footer: {
+                    if state.showsMore, let version = Self.version { Text("Pond \(version)").font(.caption).foregroundStyle(.secondary) }
                 }
             }
             .formStyle(.grouped)
@@ -166,8 +169,8 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in state.readMac() }
     }
 
-    /// With every row and message open the form needs about 900 points.
-    private var scrollHeight: CGFloat? { state.showsMore && state.formRoom < 900 ? state.formRoom : nil }
+    /// With every row and message open the form needs a little less than 950 points.
+    private var scrollHeight: CGFloat? { state.showsMore && state.formRoom < 950 ? state.formRoom : nil }
 
     // MARK: Town
 

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
 /// `Pond --snapshot out.png [snow|rain|clear|cloudy] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
-/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings [light] [more] [empty] [searching|unknown|offline] [blocked]` for
+/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings [dark|light] [more] [empty] [searching|unknown|offline] [blocked]` for
 /// the settings window, where `unknown` and `offline` are a failed search and `blocked` is without the calendar and the login item.
 struct Snapshot {
     private let path: String
