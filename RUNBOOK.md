@@ -12,9 +12,9 @@
 
 ## Release
 
-The version is `CFBundleShortVersionString` in `Info.plist`. It comes from the commits: a `fix` raises the last number, a `feat` the middle one, and a breaking change the first.
+The version is `CFBundleShortVersionString` in `Info.plist`. It comes from the commits: a `fix`, `perf` or `revert` raises the last number, a `feat` the middle one, and a breaking change the first.
 
-1. `scripts/check.sh` passes on `main`, and the working copy is clean.
+1. Check out the newest `main`, because the next step releases whatever is checked out. `scripts/check.sh` passes there, and the working copy is clean.
 2. Run `scripts/prepare-release.sh`. It needs [uv](https://docs.astral.sh/uv) and writes `CHANGELOG.md` and the versions on a branch of its own. Read the changelog and correct it if needed.
 3. Push the branch, open a pull request and merge it. The workflow `release` then creates the tag and the release on GitHub.
 4. Update Homebrew, as below. Until then, everyone still gets the old version.
@@ -35,14 +35,18 @@ brew reinstall --build-from-source benklingeler/tap/pond
 brew test benklingeler/tap/pond
 ```
 
-Check: `brew update && brew upgrade pond` installs the new version.
+Check: on a Mac that still has the old version, `brew update && brew upgrade pond` installs the new one.
 
 ## Go back
 
-Revert the commit in `homebrew-tap` that raised the version, and push. New installs then get the version before. Whoever has the new one already goes back with:
+Revert the commit in `homebrew-tap` that raised the version, and push. New installs then get the version before. The first version, 0.3.0, has none before it.
+
+Pond does not tell anyone that a version is bad. Whoever has it already quits Pond and goes back with:
 
 ```bash
 brew update && brew reinstall benklingeler/tap/pond
+pond
+pond saver
 ```
 
 Tag, release and saved settings stay.
@@ -52,7 +56,7 @@ Tag, release and saved settings stay.
 | Sign | Likely cause | What to do |
 | --- | --- | --- |
 | The desktop shows a plain gray or black picture | Pond ended without **Quit Pond**, or this space was not showing when it quit | Set your wallpaper again in System Settings |
-| The pond stands still | The battery saver is on, or **Pause** is chosen | Click on the battery in the pond, or look into the duck menu |
+| The pond stands still | The battery saver is on, or **Pause** is chosen | Click on the battery in the pond. If **Pause** has a check mark in the duck menu, choose it again |
 | No weather | No town is set, or Open-Meteo did not answer. Pond asks again after 5 minutes | Set the town in **Settings…** |
 | The next meeting is missing after an upgrade | The app was built again without a certificate, so macOS forgot the permission for the calendar | Allow it again in **Settings…** |
 | The screen saver shows an old version | macOS keeps the old one loaded, or it was not copied again | Run `pond saver`, then log out and in |

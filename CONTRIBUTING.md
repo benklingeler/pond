@@ -11,7 +11,7 @@ scripts/setup.sh
 scripts/install.sh
 ```
 
-The setup turns on two Git hooks. One checks the commit message, the other looks for keys and tokens in what you commit. The second command builds Pond, replaces the one in `~/Applications` and starts it.
+The setup turns on two Git hooks. One checks the commit message, the other looks for keys and tokens in what you commit. The second command builds Pond, replaces the one in `~/Applications` and starts it. To only build, run `scripts/build.sh`.
 
 ## Before a commit
 
@@ -23,7 +23,7 @@ This checks the format, the documents and, if [ShellCheck](https://www.shellchec
 
 The formatter comes with Swift, so its version matters. `.swift-version` names the one that the checks use.
 
-To see one state of the pond, draw it into a picture:
+To see one state of the pond, build it and draw it into a picture:
 
 ```bash
 .build/release/Pond --snapshot out.png night rain hungry

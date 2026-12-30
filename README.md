@@ -14,7 +14,7 @@ One day in 30 seconds, drawn by the code of the app with sample weather. [Full v
 - **The weather is outside weather.** Clouds, rain and snow come from the current weather in your town.
 - **The ducks live there.** They swim, get hungry, ask for bread and sleep at night. Neglected ducks get grumpy, nothing worse.
 - **What you need at a glance.** Time, weather, date, the start of your next meeting and the battery stand in the corner. Each can be hidden.
-- **It saves the battery.** Without the charger the pond stands still and changes once a minute. It does the same while windows cover the whole desktop.
+- **It saves the battery.** Without the charger, or in Low Power Mode, the pond stands still and changes once a minute. It does the same while windows cover the whole desktop.
 - **The same pond as a screen saver**, with your ducks and your weather, but without the next meeting, because others may see it.
 
 ## Install
@@ -28,7 +28,7 @@ pond
 
 Homebrew builds Pond on your Mac, and `pond` starts it. There is no app to download, because Pond is not signed with a paid Apple developer certificate and macOS would block it.
 
-**Before you start it:** while Pond runs, it replaces your wallpaper with a plain light or dark picture, because macOS tints the menu bar to match the wallpaper. **Quit Pond** in the duck menu puts your picture back on the spaces that are showing. On other spaces you have to set it again by hand.
+**Before you start it:** while Pond runs, it replaces your wallpaper with a plain light or dark picture, because macOS tints the menu bar to match the wallpaper. **Quit Pond** in the duck menu puts your picture back on the spaces that are showing. On other spaces you have to set it again by hand. Pond remembers one picture per display, so if your spaces have different ones, you get the one it replaced last.
 
 ### Screen saver
 
@@ -36,7 +36,18 @@ Homebrew builds Pond on your Mac, and `pond` starts it. There is no app to downl
 pond saver
 ```
 
-This copies the screen saver into `~/Library/Screen Savers`. Then choose Pond in System Settings under Screen Saver, Other. Run the command again after an upgrade.
+This copies the screen saver into `~/Library/Screen Savers`. Then choose Pond in System Settings under Screen Saver, Other.
+
+### Upgrade
+
+Quit Pond in the duck menu first. Then:
+
+```bash
+brew update && brew upgrade pond
+pond
+```
+
+If you use the screen saver, run `pond saver` again too.
 
 ### Build it yourself
 
@@ -56,6 +67,14 @@ Quit Pond in the duck menu first, so that your wallpaper comes back. Then:
 brew uninstall pond
 rm -r ~/Library/"Screen Savers"/Pond.saver
 ```
+
+If you built it yourself, delete `~/Applications/Pond.app` instead of the first command.
+
+These stay until you delete them:
+
+- `~/Library/Preferences/com.benklingeler.pond.plist`: your settings, town and ducks, and where your earlier wallpapers are
+- `~/Library/Application Support/Pond`: the plain pictures
+- `~/Library/Caches/com.benklingeler.pond` and `~/Library/HTTPStorages/com.benklingeler.pond`: what macOS keeps from the weather requests
 
 ## A day on the pond
 
