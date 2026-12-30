@@ -14,7 +14,7 @@ One day in 30 seconds, drawn by the code of the app with sample weather. [Full v
 - **The weather is outside weather.** Clouds, rain and snow come from the current weather in your town.
 - **The ducks live there.** They swim, get hungry, ask for bread and sleep at night. Neglected ducks get grumpy, nothing worse.
 - **What you need at a glance.** Time, weather, date, the start of your next meeting and the battery stand in the corner. Each can be hidden.
-- **It saves the battery.** Without the charger the pond stands still and changes once a minute. Nothing is drawn while windows cover the whole desktop.
+- **It saves the battery.** Without the charger the pond stands still and changes once a minute. It does the same while windows cover the whole desktop.
 - **The same pond as a screen saver**, with your ducks and your weather, but without the next meeting, because others may see it.
 
 ## Install
@@ -67,7 +67,7 @@ rm -r ~/Library/"Screen Savers"/Pond.saver
 
 ![Five pictures of the ducks: hungry with a piece of bread above them, fed, petted with hearts, at play with the ball, and asleep](docs/media/ducks.png)
 
-A full duck gets hungry again in about five hours, also while Pond is not running. At night, from 23:00 to 7:00, the ducks sleep most of the time.
+A full duck gets hungry again in seven and a half hours, also while Pond is not running. At night, from 23:00 to 7:00, the ducks sleep most of the time.
 
 ## Use
 
