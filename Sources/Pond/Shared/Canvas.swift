@@ -48,6 +48,20 @@ struct Canvas {
         }
     }
 
+    /// Mixes a color into one row of pixels.
+    mutating func blend(_ x: Int, _ y: Int, _ w: Int, _ color: Pixel, _ share: Double) {
+        let x0 = max(0, x), x1 = min(width, x + w), share = Pixel(min(max(share, 0), 1) * 256)
+        guard x0 < x1, y >= 0, y < height else { return }
+        // Red and blue, and green alone, leave room between the channels for the multiplication.
+        let redBlue = (color & 0xFF00FF) * share, green = (color >> 8 & 0xFF) * share, rest = 256 - share
+        pixels.withUnsafeMutableBufferPointer { pixels in
+            for i in y * width + x0..<y * width + x1 {
+                let old = pixels[i]
+                pixels[i] = 0xFF00_0000 | ((old & 0xFF00FF) &* rest &+ redBlue) >> 8 & 0xFF00FF | ((old >> 8 & 0xFF) &* rest &+ green) & 0xFF00
+            }
+        }
+    }
+
     mutating func sprite(_ sprite: Sprite, x: Int, y: Int, flipped: Bool = false, colors: [Character: Pixel]) {
         for dot in sprite.dots {
             guard let color = colors[dot.key] else { continue }

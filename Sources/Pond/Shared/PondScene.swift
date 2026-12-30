@@ -35,8 +35,10 @@ final class PondScene {
     /// Counts down from 1 after a click on the sun.
     private var rays = 0.0
     private let leftEdge: Double
+    /// A click below it falls into the pond, a click above it stirs the air.
+    private let horizon: Double
     private let mountains: Mountains
-    private let backWaves: [Wave]
+    private var fog: Fog
     private let frontWave: Wave
     private let deepWaves: [Wave]
 
@@ -46,18 +48,15 @@ final class PondScene {
         self.leftEdge = Double(leftEdge)
         canvas = Canvas(width: width, height: height)
         let h = Double(height)
-        backWaves = [
-            Wave(level: h * 0.56, height: 3.5, length: 52, speed: 0.16),
-            Wave(level: h * 0.65, height: 3, length: 41, speed: -0.22),
-            Wave(level: h * 0.745, height: 2.5, length: 33, speed: 0.28),
-        ]
         frontWave = Wave(level: h * 0.85, height: 1.6, length: 24, speed: 0.45)
         deepWaves = [
             Wave(level: h * 0.888, height: 1.2, length: 31, speed: 0.2),
             Wave(level: h * 0.933, height: 1.2, length: 37, speed: -0.15),
         ]
-        mountains = Mountains(width: width, horizon: backWaves[0].level)
-        sky = Sky(width: width, height: height, horizon: backWaves[0].level)
+        horizon = h * 0.62
+        mountains = Mountains(width: width, foot: h * 0.79, highest: h * 0.39)
+        fog = Fog(width: width, top: h * 0.52, bottom: h * 0.79)
+        sky = Sky(width: width, height: height, horizon: horizon)
         nature = Nature(width: width, height: height, waterLevel: frontWave.level, leftEdge: leftEdge)
         frog = Frog(pad: nature.padCount - 3)
         tones = Tones(light: light, cloudiness: 0, tint: 1)
@@ -79,7 +78,6 @@ final class PondScene {
         hypot(x - Double(lightCenter.x), y - Double(lightCenter.y)) < Double(SkyLight.radius + 2) && y < mountains.top(atX: x)
     }
 
-    private var horizon: Double { backWaves[0].level }
     private var range: ClosedRange<Double> { leftEdge + 12...Double(width) - 12 }
     private var lightCenter: (x: Int, y: Int) { light.center(width: width, height: height, leftEdge: leftEdge, mountains: mountains) }
 
@@ -224,6 +222,7 @@ final class PondScene {
         time += dt
         rays = max(0, rays - dt / 2.5)
         sky.step(dt, time: time, waterline: waterline)
+        fog.step(dt, wind: sky.wind)
         stepHover(dt)
         nature.step(dt, visitor: hover.flatMap { $0.y > waterline($0.x) + 5 ? $0 : nil })
         for i in particles.indices { particles[i].step(dt, floor: waterline(particles[i].x)) }
@@ -283,7 +282,7 @@ final class PondScene {
         light.draw(on: &canvas, at: lightCenter, tones: tones, rays: rays, isHovered: isLightHovered)
         sky.drawClouds(on: &canvas, tones: tones, hover: isLightHovered ? nil : hover)
         mountains.draw(on: &canvas, tones: tones)
-        for (wave, color) in zip(backWaves, tones.backWaves) { drawWave({ surface(wave, $0) }, color) }
+        fog.draw(on: &canvas, tones: tones)
         sky.drawFalling(on: &canvas, tones: tones)
         nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind, hover: hover)
         for duck in ducks {
@@ -291,7 +290,7 @@ final class PondScene {
             duck.draw(on: &canvas, waterline: Int(waterline(duck.x)) - lift, time: time, tones: tones)
         }
         let isBallHovered = target == nil && hover.map { ball?.contains($0.x, $0.y) == true } ?? false
-        ball?.draw(on: &canvas, lift: isBallHovered ? bounce : 0)
+        ball?.draw(on: &canvas, lift: isBallHovered ? bounce : 0, tones: tones)
         let crest = drawWave(waterline, tones.water)
         for (wave, color) in zip(deepWaves, tones.deepWater) { drawWave({ surface(wave, $0) }, color) }
         nature.drawUnderWater(on: &canvas, tones: tones, time: time)

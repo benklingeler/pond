@@ -179,10 +179,10 @@ struct Ball {
         return true
     }
 
-    func draw(on canvas: inout Canvas, lift: Int) {
+    func draw(on canvas: inout Canvas, lift: Int, tones: Tones) {
         // It rolls while it moves.
         let isUpright = Int((x / 5).rounded(.down)) % 2 == 0
-        canvas.sprite(isUpright ? Self.upright : Self.turned, x: Int(x) - 3, y: Int(y) - 7 - lift, colors: ["r": rgb(0xB0605A), "w": rgb(0xB9B6AE)])
+        canvas.sprite(isUpright ? Self.upright : Self.turned, x: Int(x) - 3, y: Int(y) - 7 - lift, colors: ["r": rgb(0xB0605A), "w": mix(rgb(0xB9B6AE), rgb(0xF5F3EE), tones.day)])
     }
 
     private static let upright = Sprite(["..rrr..", ".wrrrw.", "wwrrrww", "wwrrrww", "wwrrrww", ".wrrrw.", "..rrr.."])

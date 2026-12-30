@@ -171,6 +171,10 @@ final class Duck {
 
     func draw(on canvas: inout Canvas, waterline: Int, time: Double, tones: Tones) {
         var colors = kind.colors
+        if kind == .white {
+            // In front of the light fog its white has to be brighter.
+            for part in ["h", "n", "o"] as [Character] { colors[part] = mix(rgb(0xC6C6CA), rgb(0xFAFAF8), tones.day) }
+        }
         if (time + phase).truncatingRemainder(dividingBy: 4.7) < 0.2 { colors["k"] = colors["h"] }
         if mode == .sleeping { colors["k"] = kind.colors["k"] }
 

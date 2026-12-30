@@ -13,9 +13,10 @@ struct Tones {
     private let tint: Double
 
     let sky: Pixel
-    /// Sunny side, shaded side, snow and the hills at the foot.
+    /// Sunny side, shaded side and snow.
     let mountains: [Pixel]
-    let backWaves: [Pixel]
+    let fog: Pixel
+    let fogBank: Pixel
     let water: Pixel
     let deepWater: [Pixel]
     let crest: Pixel
@@ -52,8 +53,10 @@ struct Tones {
         deepWater = [tone(0x151A20, 0x728898), tone(0x13171C, 0x687D8D)]
         let rock = tone(0x2A2C32, 0x7D8F9D)
         let slopes = [(0.22, 0.13), (0.4, 0.25)].map { mix(sky, rock, $0.0 + ($0.1 - $0.0) * day) }
-        mountains = slopes + [mix(sky, rgb(0xF6F8F9), 0.1 + 0.25 * day), mix(sky, rock, 0.3 - 0.02 * day)]
-        backWaves = [(0.22, 0.26), (0.45, 0.37), (0.7, 0.5)].map { mix(sky, water, $0.0 + ($0.1 - $0.0) * day) }
+        mountains = slopes + [mix(sky, rgb(0xF6F8F9), 0.1 + 0.25 * day)]
+        fog = mix(sky, tone(0x2A3038, 0x8FA3B2), 0.34 + 0.04 * day)
+        // By day about as light as the sky, so that a bank only shows in front of a mountain.
+        fogBank = mix(sky, fog, 1 - 0.9 * day)
         crest = tone(0x343D45, 0xC3D0D9)
         cloud = mix(sky, mix(rgb(0x8C8C92), rgb(0xF6F8F9), day), 0.1 + 0.32 * day)
         star = rgb(0x4A4A50)
