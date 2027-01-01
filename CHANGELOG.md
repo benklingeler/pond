@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (2027-01-01)
+
+### Fixed
+
+- Show the pond on the lock screen
+
 ## 0.4.0 (2027-01-01)
 
 ### New
