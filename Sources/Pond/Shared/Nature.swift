@@ -27,11 +27,17 @@ struct Nature {
         let x: Int, width: Int, height: Int
     }
 
+    /// Snow between the reeds of the frozen pond.
+    private struct Drift {
+        let x: Int, half: Int, height: Double
+    }
+
     private let width: Int
     private let height: Int
     private let floor: [Int]
     private let pads: [Pad]
     private let stones: [Stone]
+    private let drifts: [Drift]
     private var stems: [Stem] = []
     private var plants: [Plant] = []
     private var fish: [Fish] = []
@@ -54,6 +60,10 @@ struct Nature {
         // Small screens get smaller and fewer plants, but not in full proportion.
         var random = SeededRandom(state: 4)
         let size = min(1, 0.4 + 0.6 * Double(width) / 853), depth = Double(height) - waterLevel
+        drifts = [
+            Drift(x: at(0.87), half: Int(46 * size), height: 6), Drift(x: at(0.965), half: Int(40 * size), height: 8),
+            Drift(x: leftEdge + 12, half: 24, height: 5),
+        ]
         grow(at: at(0.86), spread: 26 * size, count: Int(15 * size), tallest: Int(62 * size), &random)
         grow(at: at(0.95), spread: 18 * size, count: Int(9 * size), tallest: Int(44 * size), &random)
         grow(at: leftEdge + 7, spread: 4, count: 3, tallest: 22, &random)
@@ -137,9 +147,9 @@ struct Nature {
 
     // MARK: Drawing
 
-    /// Reeds, drawn before the water, which hides their feet. They bend away from the pointer.
+    /// Reeds, drawn before the water, which hides their feet. They bend away from the pointer, and carry snow on the frozen pond.
     func drawReeds(
-        on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double, hover: (x: Double, y: Double)?
+        on canvas: inout Canvas, tones: Tones, waterline: (Double) -> Double, time: Double, wind: Double, hover: (x: Double, y: Double)?, isFrozen: Bool
     ) {
         let head = tones.lit(rgb(0x5C4633), gain: 0.4)
         for stem in stems {
@@ -159,6 +169,15 @@ struct Nature {
             let top = stem.x + Int(bend.rounded())
             canvas.fill(top, base - stem.height - 7, 1, 2, color)
             canvas.fill(top - 1, base - stem.height - 5, 3, 7, head)
+            if isFrozen { canvas.fill(top - 1, base - stem.height - 6, 3, 2, tones.snow.near) }
+        }
+        guard isFrozen else { return }
+        for drift in drifts {
+            for x in drift.x - drift.half..<drift.x + drift.half {
+                let share = Double(x - drift.x) / Double(drift.half)
+                let rise = Int((drift.height * cos(share * .pi / 2) + 0.8 * sin(Double(x) / 3)).rounded())
+                canvas.fill(x, Int(waterline(Double(x))) - rise, 1, rise, tones.snow.near)
+            }
         }
     }
 

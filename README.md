@@ -11,7 +11,7 @@ Pond puts a quiet pixel pond with ducks behind your desktop icons, as a wallpape
 One day in 30 seconds, drawn by the code of the app with sample weather. [Full video](docs/media/day.mp4).
 
 - **The day is your day.** Sun and moon rise and set behind the mountains when they do in your town. The pond is light by day, warm at dawn and dusk, and nearly black at night.
-- **The weather is outside weather.** Clouds, rain and snow come from the current weather in your town.
+- **The weather is outside weather.** Clouds, rain and snow come from the current weather in your town. Below 0 °C the pond freezes, and the ducks walk on the ice.
 - **The ducks live there.** They swim, get hungry, ask for bread and sleep at night. Neglected ducks get grumpy, nothing worse.
 - **What you need at a glance.** Time, weather, date, the start of your next meeting and the battery stand in the corner. Each can be hidden.
 - **It saves the battery.** Without the charger, or in Low Power Mode, the pond stands still and changes once a minute. It does the same while windows cover the whole desktop.
@@ -80,7 +80,7 @@ These stay until you delete them:
 
 ![Six pictures of the pond: sunrise at 07:06, morning, afternoon, sunset at 18:54, evening with the rising moon and the night with sleeping ducks](docs/media/day.png)
 
-![The pond in rain and in snow](docs/media/weather.png)
+![The pond in rain, and frozen in snow](docs/media/weather.png)
 
 ## The ducks
 
@@ -102,7 +102,10 @@ Click on anything that no window covers. A selection box and a click on the info
 | The deep water | Bubbles rise and the fish flee |
 | The sun, the moon, a cloud | Rays, a shooting star, a shower |
 | The open sky | A gust of wind |
+| The snow on the ice, while the pond is frozen | A snowman starts, right of the info line. Two more clicks on it finish it, and the ducks come to look |
 | The battery | Turns the battery saver on or off. A leaf shows that it is on |
+
+Kicked toward the snowman from nearby, the ball knocks its head off. A click puts it back. The snowman melts when the pond thaws, and is gone when Pond restarts. To see the ice on a warm day, set the weather to **Snow** in the settings.
 
 The pond also notices the pointer: reeds bend away, the water ripples, fish come closer, and what can be clicked stands out a little. While the battery saver is on, this rests, and a click wakes the pond for 20 seconds.
 

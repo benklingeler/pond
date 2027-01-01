@@ -10,8 +10,8 @@ struct Mountains {
         let height: Double
     }
 
-    /// The order of the colors in `Tones.mountains`.
-    private enum Part: Int { case sunny, shaded, snow }
+    /// The first three are in the order of the colors in `Tones.mountains`. `winterSnow` is sunny while the pond is open.
+    private enum Part: Int { case sunny, shaded, snow, winterSnow }
 
     private struct Span {
         let x: Int, y: Int, width: Int, part: Part
@@ -50,8 +50,8 @@ struct Mountains {
                 if x < width, let front = outlines.firstIndex(where: { y >= $0[x] }) {
                     let peak = Self.peaks[front], summit = peak.x * Double(width), depth = Double(y) - (foot - highest * peak.height)
                     let isShaded = Double(x) > summit + depth * 0.22 + edge[y] * min(1, max(0, depth) / 20)
-                    let snowLine = foot - highest * 0.78 + edge[x % edge.count] * 0.7
-                    part = Double(y) < snowLine && !isShaded ? .snow : isShaded ? .shaded : .sunny
+                    func isAbove(_ share: Double) -> Bool { Double(y) < foot - highest * share + edge[x % edge.count] * 0.7 }
+                    part = isShaded ? .shaded : isAbove(0.78) ? .snow : isAbove(0.45) ? .winterSnow : .sunny
                 }
                 guard part != current else { continue }
                 if let current { spans.append(Span(x: start, y: y, width: x - start, part: current)) }
@@ -64,8 +64,11 @@ struct Mountains {
     /// The upper edge of the mountains, measured from the top of the screen.
     func top(atX x: Double) -> Double { Double(tops[min(max(Int(x), 0), tops.count - 1)]) }
 
-    func draw(on canvas: inout Canvas, tones: Tones) {
-        for span in spans { canvas.fill(span.x, span.y, span.width, 1, tones.mountains[span.part.rawValue]) }
+    func draw(on canvas: inout Canvas, tones: Tones, isWinter: Bool) {
+        for span in spans {
+            let part = span.part == .winterSnow ? (isWinter ? .snow : .sunny) : span.part
+            canvas.fill(span.x, span.y, span.width, 1, tones.mountains[part.rawValue])
+        }
     }
 
     /// Random points every few pixels with straight lines between them, coarse and fine ones added up.

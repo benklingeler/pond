@@ -53,6 +53,7 @@ final class PondView: NSView {
         guard let (canvas, areas) = panel?.render(highlight: highlight) else { return }
         panelAreas = areas
         panelWidth = canvas.width
+        scene.infoEnd = Double(panelOrigin.x + panelWidth)
         set(canvas, on: panelLayer) {
             self.panelLayer.bounds.size = CGSize(width: CGFloat(canvas.width) * self.pixel, height: CGFloat(canvas.height) * self.pixel)
         }

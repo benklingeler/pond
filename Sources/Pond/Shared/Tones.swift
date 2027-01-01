@@ -29,6 +29,11 @@ struct Tones {
     let crater: Pixel
     let rain: (far: Pixel, near: Pixel)
     let snow: (far: Pixel, near: Pixel)
+    /// The side of a snowball that faces away from the light.
+    let snowShade: Pixel
+    let ice: Pixel
+    let iceEdge: Pixel
+    let iceShine: Pixel
     let insect: Pixel
     let text: Pixel
     let clock: Pixel
@@ -67,6 +72,10 @@ struct Tones {
         crater = rgb(0x343438)
         rain = (tone(0x303B45, 0x8399A8), tone(0x495A68, 0x64819A))
         snow = (tone(0x3B3B3E, 0xD3DADF), tone(0x5C5C60, 0xF7F9FA))
+        snowShade = mix(snow.near, water, 0.28)
+        ice = mix(water, crest, 0.62)
+        iceEdge = mix(water, crest, 0.34)
+        iceShine = mix(ice, snow.near, 0.45)
         insect = tone(0x6F9FC0, 0x3E6480)
         text = ink(0x7C7C82, dusk: 0xEDEDEF, noon: 0x252E35)
         clock = ink(0x6A6A70, dusk: 0xE4E4E6, noon: 0x323C44)

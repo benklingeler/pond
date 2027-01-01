@@ -51,7 +51,7 @@ struct Particle {
     }
 }
 
-/// The frog sits on the lily pads. It hops to a pad nearby and dives to one farther away.
+/// The frog sits on the lily pads. It hops to a pad nearby and dives to one farther away. Over the ice it hops all the way.
 struct Frog {
     private enum State {
         case sitting(until: Double)
@@ -78,28 +78,39 @@ struct Frog {
     mutating func look(toX px: Double) { if isResting, abs(px - x) > 3 { facesRight = px > x } }
 
     /// `spots` are the places on the pads.
-    mutating func leap(to target: Int, spots: [(x: Double, y: Double)]) {
+    mutating func leap(to target: Int, spots: [(x: Double, y: Double)], isFrozen: Bool) {
         guard isResting, target != pad, spots.indices.contains(target) else { return }
-        let distance = spots[target].x - x, dives = abs(distance) > 75
-        facesRight = distance > 0
         pad = target
-        state = .leaping(from: (x, y), to: dives ? (x + (facesRight ? 22 : -22), y + 5) : spots[target], share: 0, dives: dives)
+        leap(toward: spots[target], isFrozen: isFrozen)
+    }
+
+    private mutating func leap(toward goal: (x: Double, y: Double), isFrozen: Bool) {
+        let distance = goal.x - x, isFar = abs(distance) > 75, side = distance > 0 ? 1.0 : -1.0
+        facesRight = distance > 0
+        let landing = !isFar ? goal : isFrozen ? (x + side * 40, goal.y) : (x + side * 22, y + 5)
+        state = .leaping(from: (x, y), to: landing, share: 0, dives: isFar && !isFrozen)
     }
 
     /// Returns the place of a splash, if it just went into the water or came out of it.
-    mutating func step(_ dt: Double, time: Double, spots: [(x: Double, y: Double)]) -> (x: Double, y: Double)? {
+    mutating func step(_ dt: Double, time: Double, spots: [(x: Double, y: Double)], isFrozen: Bool) -> (x: Double, y: Double)? {
         switch state {
         case .sitting(let end):
             (x, y) = spots[pad]
             if time > end {
                 let near = spots.indices.filter { $0 != pad && abs(spots[$0].x - x) <= 75 }
                 state = .sitting(until: time + .random(in: 25...90))
-                if let next = Bool.random() ? near.randomElement() : spots.indices.filter({ $0 != pad }).randomElement() { leap(to: next, spots: spots) }
+                if let next = Bool.random() ? near.randomElement() : spots.indices.filter({ $0 != pad }).randomElement() {
+                    leap(to: next, spots: spots, isFrozen: isFrozen)
+                }
             }
         case .leaping(let from, let to, let share, let dives):
             let share = share + dt / 0.75
             guard share < 1 else {
                 (x, y) = to
+                if !dives, x != spots[pad].x {
+                    leap(toward: spots[pad], isFrozen: isFrozen)
+                    return nil
+                }
                 state = dives ? .diving(until: time + 2.5) : .sitting(until: time + .random(in: 25...90))
                 return dives ? to : nil
             }
@@ -117,13 +128,17 @@ struct Frog {
         return nil
     }
 
-    func draw(on canvas: inout Canvas, time: Double) {
+    /// In winter it wears a scarf.
+    func draw(on canvas: inout Canvas, time: Double, isWinter: Bool) {
         if case .diving = state { return }
         let sprite = isResting ? Self.sitting : Self.stretched, skin = rgb(0x5C8A52)
         let isBlinking = time.truncatingRemainder(dividingBy: 5.3) < 0.25
         canvas.sprite(
             sprite, x: Int(x) - sprite.width / 2, y: Int(y) - sprite.height, flipped: !facesRight,
             colors: ["#": skin, "o": rgb(0x8AA870), "k": isBlinking ? skin : rgb(0x101011), "e": rgb(0x73A067)])
+        guard isWinter else { return }
+        canvas.fill(Int(x) - 3, Int(y) - 3, 6, 1, Palette.red)
+        canvas.fill(Int(x) + (facesRight ? -4 : 3), Int(y) - 2, 1, 3, Palette.red)
     }
 
     private static let sitting = Sprite(["....ee..", "...#ke#.", "..#####.", ".#####oo", "##.##oo.", "###.##.#"])
@@ -132,6 +147,8 @@ struct Frog {
 
 /// A ball on the water. A click kicks it away, then the ducks swim after it for a while.
 struct Ball {
+    private static let gravity = 95.0
+
     private(set) var x: Double
     private(set) var y = 0.0
     private var vx = 0.0
@@ -143,9 +160,25 @@ struct Ball {
 
     func contains(_ px: Double, _ py: Double) -> Bool { abs(px - x) < 7 && abs(py - (y - 3)) < 8 }
 
-    mutating func kick(fromX px: Double, time: Double) {
-        push(px > x ? -1 : 1, strength: .random(in: 34...48), lift: 52)
+    /// It flies at the `target` if that is close enough on the side it is kicked to.
+    mutating func kick(fromX px: Double, time: Double, target: (x: Double, y: Double)? = nil) {
+        let side = px > x ? -1.0 : 1.0
         playUntil = time + 16
+        guard let target, case let distance = (target.x - x) * side, (8...130).contains(distance) else {
+            return push(side, strength: .random(in: 34...48), lift: 52)
+        }
+        let flight = max(0.6, distance / 90)
+        push(side, strength: distance / flight, lift: (y - 3 - target.y) / flight + Self.gravity / 2 * (flight + 1 / PondScene.framesPerSecond))
+    }
+
+    mutating func bounceOff() {
+        vx *= -0.35
+        vy = 0
+    }
+
+    /// Whether it flew past this point on its way from `oldX`.
+    func hits(_ target: (x: Double, y: Double), from oldX: Double) -> Bool {
+        isFlying && oldX != x && (oldX - target.x) * (x - target.x) <= 0 && abs(y - 3 - target.y) < 9
     }
 
     /// A duck pushes it with the beak.
@@ -172,7 +205,7 @@ struct Ball {
             y = water + 1
             return false
         }
-        vy += 95 * dt
+        vy += Self.gravity * dt
         y += vy * dt
         guard y >= water + 1, vy > 0 else { return false }
         isFlying = false

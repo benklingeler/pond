@@ -150,10 +150,21 @@ extension PondScene {
         tint = settings.tint.amount
         setBall(settings.hasBall)
         switch (settings.skyWeather, settings.weatherState(now: now)) {
-        case (.real, .known(let weather)): setWeather(falling: weather.falling, clouds: weather.clouds)
-        case (.real, _), (.clear, _): setWeather(falling: .nothing, clouds: 0)
-        case (.rain, _): setWeather(falling: .rain, clouds: 5)
-        case (.snow, _): setWeather(falling: .snow, clouds: 5)
+        case (.real, .known(let weather)):
+            setWeather(falling: weather.falling, clouds: weather.clouds)
+            setFrozen(weather.temperature < 0)
+        case (.real, .unknown):
+            // The ice stays as it was, or a snowman would melt each time the Mac wakes up, before the new weather is here.
+            setWeather(falling: .nothing, clouds: 0)
+        case (.real, .noTown), (.clear, _):
+            setWeather(falling: .nothing, clouds: 0)
+            setFrozen(false)
+        case (.rain, _):
+            setWeather(falling: .rain, clouds: 5)
+            setFrozen(false)
+        case (.snow, _):
+            setWeather(falling: .snow, clouds: 5)
+            setFrozen(true)
         }
         let hour = Calendar.current.component(.hour, from: now)
         isNight = hour >= 23 || hour < 7

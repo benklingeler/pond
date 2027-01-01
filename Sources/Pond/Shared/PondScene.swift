@@ -32,6 +32,12 @@ final class PondScene {
     private var nature: Nature
     private var frog: Frog
     private var ball: Ball?
+    private(set) var isFrozen = false
+    private var snowman: Snowman?
+    /// Where the info line ends. A snowman left of it would stand behind the text.
+    var infoEnd = 0.0
+    /// Until then the ducks come to look at the snowman.
+    private var admireUntil = 0.0
     private var particles: [Particle] = []
     private var crumbs: [Crumb] = []
     /// Counts down from 1 after a click on the sun.
@@ -65,12 +71,14 @@ final class PondScene {
     }
 
     private func surface(_ wave: Wave, _ x: Double) -> Double {
-        wave.level + wave.height * (sin(x / wave.length + time * wave.speed) + 0.5 * sin(x / (wave.length * 0.43) - time * wave.speed * 1.7))
+        guard !isFrozen else { return wave.level.rounded(.down) }
+        return wave.level + wave.height * (sin(x / wave.length + time * wave.speed) + 0.5 * sin(x / (wave.length * 0.43) - time * wave.speed * 1.7))
     }
 
+    /// The edge of the water, or of the ice on the frozen pond.
     func waterline(_ x: Double) -> Double {
         let level = surface(frontWave, x), distance = abs(x - ripple.x)
-        guard ripple.strength > 0, distance < 40 else { return level }
+        guard !isFrozen, ripple.strength > 0, distance < 40 else { return level }
         return level + 2.6 * ripple.strength * (1 - distance / 40) * cos(distance / 5 - time * 7)
     }
 
@@ -78,6 +86,13 @@ final class PondScene {
 
     private func isLight(atX x: Double, y: Double) -> Bool {
         hypot(x - Double(lightCenter.x), y - Double(lightCenter.y)) < Double(SkyLight.radius + 2) && y < mountains.top(atX: x)
+    }
+
+    /// Whether a click here starts a snowman: on the ice, where nothing else is.
+    private func isFreeSnow(atX x: Double, y: Double) -> Bool {
+        let level = waterline(x)
+        guard isFrozen, snowman == nil, y > level - 8, y <= level + 5, x > infoEnd, range.contains(x) else { return false }
+        return duck(atX: x, y: y) == nil && ball?.contains(x, y) != true && !frog.contains(x, y) && nature.pad(atX: x, y: y, waterline: waterline) == nil
     }
 
     private var range: ClosedRange<Double> { leftEdge + 12...Double(width) - 12 }
@@ -89,6 +104,12 @@ final class PondScene {
         sky.falling = falling
         sky.cloudCount = min(clouds, Sky.maxClouds)
         mixTones()
+    }
+
+    /// The snowman melts with the ice.
+    func setFrozen(_ isCold: Bool) {
+        isFrozen = isCold
+        if !isCold { snowman = nil }
     }
 
     private func mixTones() {
@@ -114,13 +135,15 @@ final class PondScene {
             duck.pet(at: time)
         } else if ball?.contains(x, y) == true {
             kickBall(fromX: x)
+        } else if snowman?.contains(x, y, level: water) == true || isFreeSnow(atX: x, y: y) {
+            buildSnowman(atX: x)
         } else if frog.contains(x, y) {
             let next = spots.indices.filter { $0 != frog.pad }.min { abs(spots[$0].x - frog.x) < abs(spots[$1].x - frog.x) }
             if let next { leap(to: next, spots: spots) }
         } else if let pad = nature.pad(atX: x, y: y, waterline: waterline) {
             leap(to: pad, spots: spots)
         } else if nature.rustle(atX: x, y: y, waterline: waterline) {
-            releaseInsects(x: x, y: y)
+            if isFrozen { splash(x: x, y: y, count: 10) } else { releaseInsects(x: x, y: y) }
         } else if isLight(atX: x, y: y) {
             if light.isDay { rays = 1 } else { shootStar() }
         } else if let cloud = sky.cloud(atX: x, y: y) {
@@ -140,13 +163,28 @@ final class PondScene {
     }
 
     func kickBall(fromX x: Double? = nil) {
-        ball?.kick(fromX: x ?? (Bool.random() ? 0 : Double(width)), time: time)
+        ball?.kick(fromX: x ?? (Bool.random() ? 0 : Double(width)), time: time, target: snowman.flatMap { $0.isComplete ? top(of: $0) : nil })
         ducks.forEach { $0.startle(at: time) }
     }
 
+    /// Starts a snowman here, or adds the next ball of snow to the one that stands. The ducks come to look at a complete one.
+    private func buildSnowman(atX x: Double) {
+        if snowman == nil { snowman = Snowman(x: x) } else { snowman?.grow() }
+        guard let snowman else { return }
+        splash(x: snowman.x, y: top(of: snowman).y, count: 9)
+        guard snowman.isComplete else { return }
+        admireUntil = time + 20
+        ducks.forEach { $0.startle(at: time) }
+    }
+
+    private func top(of snowman: Snowman) -> (x: Double, y: Double) { (snowman.x, waterline(snowman.x) - snowman.top) }
+
     /// Something small happens by itself, for the screen saver, where nobody can click.
     func surprise() {
-        switch Int.random(in: 0..<5) {
+        switch Int.random(in: 0..<(isFrozen ? 7 : 5)) {
+        case 5, 6:
+            let x = Double.random(in: range)
+            if snowman != nil || x > infoEnd { buildSnowman(atX: x) }
         case 0: feedAll()
         case 1: kickBall()
         case 2: click(x: Double(lightCenter.x), y: Double(lightCenter.y))
@@ -174,7 +212,7 @@ final class PondScene {
     private func leap(to pad: Int, spots: [(x: Double, y: Double)]) {
         guard frog.isResting, pad != frog.pad else { return }
         splash(x: frog.x, y: frog.y, count: 4)
-        frog.leap(to: pad, spots: spots)
+        frog.leap(to: pad, spots: spots, isFrozen: isFrozen)
     }
 
     private func releaseInsects(x: Double, y: Double) {
@@ -198,7 +236,7 @@ final class PondScene {
     }
 
     private func shower(from cloud: (x: Double, y: Double, width: Double)) {
-        let isCold = sky.falling == .snow
+        let isCold = sky.falling == .snow || isFrozen && sky.falling == .nothing
         add(
             (0..<24).map { _ in
                 Particle(
@@ -218,7 +256,10 @@ final class PondScene {
             })
     }
 
-    private func splash(x: Double, y: Double, count: Int) { add(Particle.splash(x: x, y: y, count: count, color: tones.crest)) }
+    /// Drops of water, or bits of snow on the frozen pond.
+    private func splash(x: Double, y: Double, count: Int) {
+        add(Particle.splash(x: x, y: y, count: count, color: isFrozen ? tones.snow.near : tones.crest))
+    }
 
     private func add(_ new: [Particle]) { particles += new.prefix(Self.maxParticles - particles.count) }
 
@@ -231,12 +272,38 @@ final class PondScene {
         fog.step(dt, wind: sky.wind)
         stepHover(dt)
         nature.step(dt, visitor: hover.flatMap { $0.y > waterline($0.x) + 5 ? $0 : nil })
-        for i in particles.indices { particles[i].step(dt, floor: waterline(particles[i].x)) }
+        for i in particles.indices {
+            // Bubbles end at the lower side of the ice.
+            let ice = isFrozen && particles[i].kind == .bubble ? Double(Ice.thickness) : 0
+            particles[i].step(dt, floor: waterline(particles[i].x) + ice)
+        }
         particles.removeAll { $0.life <= 0 }
-        if let wet = frog.step(dt, time: time, spots: nature.frogSpots(waterline: waterline)) { splash(x: wet.x, y: wet.y - 5, count: 8) }
-        if let x = ball?.x, ball?.step(dt, water: waterline(x), range: range) == true { splash(x: x, y: waterline(x), count: 6) }
+        if let wet = frog.step(dt, time: time, spots: nature.frogSpots(waterline: waterline), isFrozen: isFrozen) { splash(x: wet.x, y: wet.y - 5, count: 8) }
+        stepBall(dt)
+        snowman?.step(dt, level: waterline(0), range: range)
         stepCrumbs(dt)
         stepDucks(dt)
+    }
+
+    private func stepBall(_ dt: Double) {
+        guard let x = ball?.x else { return }
+        // In the water it sinks in a little, on the ice it does not.
+        if ball?.step(dt, water: waterline(x) - (isFrozen ? 1 : 0), range: range) == true { splash(x: x, y: waterline(x), count: 6) }
+        guard let snowman, snowman.isComplete, let ball, case let head = top(of: snowman), ball.hits(head, from: x) else { return }
+        self.ball?.bounceOff()
+        self.snowman?.loseHead(toRight: ball.x > x, level: waterline(head.x))
+        admireUntil = 0
+        splash(x: head.x, y: head.y, count: 16)
+        for duck in ducks where abs(duck.x - head.x) < 45 { duck.tumble(until: time + 1.4) }
+    }
+
+    /// The ducks stand in a row on both sides of the snowman, the nearest one first.
+    private func sight(for duck: Duck) -> (place: Double, x: Double)? {
+        guard let snowman, snowman.isComplete, admireUntil > time else { return nil }
+        let isLeft = duck.x < snowman.x
+        let row = ducks.filter { ($0.x < snowman.x) == isLeft }.sorted { abs($0.x - snowman.x) < abs($1.x - snowman.x) }
+        let place = snowman.x + (isLeft ? -1 : 1) * Double(24 + 17 * (row.firstIndex { $0 === duck } ?? 0))
+        return (min(max(place, range.lowerBound), range.upperBound), snowman.x)
     }
 
     private func stepHover(_ dt: Double) {
@@ -269,7 +336,8 @@ final class PondScene {
             let nearest = free.min { abs($0.x - duck.x) < abs($1.x - duck.x) }
             if duck.mode != .sleeping, let nearest { free.removeAll { $0 === nearest } }
             let others = ducks.filter { $0 !== duck }.map(\.x)
-            let event = duck.step(dt, time: time, range: range, others: others, crumb: nearest, toy: toy, pointer: pointer, isNight: isNight)
+            let event = duck.step(
+                dt, time: time, range: range, others: others, crumb: nearest, toy: toy, sight: sight(for: duck), pointer: pointer, isNight: isNight)
             switch event {
             case .ate(let crumb): crumbs.removeAll { $0 === crumb }
             case .reachedToy: if ball?.isMovable == true { ball?.nudge(toRight: duck.facesRight) }
@@ -287,22 +355,33 @@ final class PondScene {
         let isLightHovered = hover.map { isLight(atX: $0.x, y: $0.y) } ?? false
         light.draw(on: &canvas, at: lightCenter, tones: tones, rays: rays, isHovered: isLightHovered)
         sky.drawClouds(on: &canvas, tones: tones, hover: isLightHovered ? nil : hover)
-        mountains.draw(on: &canvas, tones: tones)
+        mountains.draw(on: &canvas, tones: tones, isWinter: isFrozen)
         fog.draw(on: &canvas, tones: tones)
         sky.drawFalling(on: &canvas, tones: tones)
-        nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind, hover: hover)
+        nature.drawReeds(on: &canvas, tones: tones, waterline: waterline, time: time, wind: sky.wind, hover: hover, isFrozen: isFrozen)
+        let isBallHovered = target == nil && hover.map { ball?.contains($0.x, $0.y) == true } ?? false
+        if let snowman {
+            let isHovered = target == nil && !isBallHovered && hover.map { snowman.contains($0.x, $0.y, level: waterline($0.x)) } ?? false
+            snowman.draw(on: &canvas, level: Int(waterline(snowman.x)), lift: isHovered ? bounce : 0, tones: tones)
+        } else if let hover, isFreeSnow(atX: hover.x, y: hover.y) {
+            Ice.drawHeap(on: &canvas, x: Int(hover.x), level: Int(waterline(hover.x)), tones: tones)
+        }
         for duck in ducks {
             let lift = duck === target && duck.mode != .sleeping && !duck.care.isGrumpy ? bounce : 0
-            duck.draw(on: &canvas, waterline: Int(waterline(duck.x)) - lift, time: time, tones: tones)
+            duck.draw(
+                on: &canvas, waterline: Int(waterline(duck.x)) - lift, time: time, tones: tones, isOnIce: isFrozen, isSnowedOn: sky.falling == .snow)
         }
-        let isBallHovered = target == nil && hover.map { ball?.contains($0.x, $0.y) == true } ?? false
         ball?.draw(on: &canvas, lift: isBallHovered ? bounce : 0, tones: tones)
         let crest = drawWave(waterline, tones.water)
         for (wave, color) in zip(deepWaves, tones.deepWater) { drawWave({ surface(wave, $0) }, color) }
         nature.drawUnderWater(on: &canvas, tones: tones, time: time)
-        for (x, y) in crest.enumerated() where !isBehindAnimal(x) { canvas.fill(x, y, 1, 1, tones.crest) }
+        if isFrozen {
+            Ice.draw(on: &canvas, level: crest[0], tones: tones)
+        } else {
+            for (x, y) in crest.enumerated() where !isBehindAnimal(x) { canvas.fill(x, y, 1, 1, tones.crest) }
+        }
         nature.drawPads(on: &canvas, tones: tones, waterline: waterline)
-        frog.draw(on: &canvas, time: time)
+        frog.draw(on: &canvas, time: time, isWinter: isFrozen)
         for crumb in crumbs { canvas.fill(Int(crumb.x), Int(crumb.y) - 1, 2, 2, rgb(0xC9A26A)) }
         for particle in particles { particle.draw(on: &canvas) }
         return canvas

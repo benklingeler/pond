@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Draws the wallpaper into a picture without opening a window, with sample data:
-/// `Pond --snapshot out.png [snow|rain|clear|cloudy] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
-/// [saver] [empty] [laptop]`, or `Pond --snapshot out.png settings [dark|light] [more] [empty] [searching|unknown|offline] [blocked]` for
+/// `Pond --snapshot out.png [snow|rain|clear|cloudy] [frozen] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
+/// [snowman|headless] [saver] [empty] [laptop]`, where `snow` freezes the pond too and a snowman needs one of the two, or `Pond --snapshot out.png settings [dark|light] [more] [empty] [searching|unknown|offline] [blocked]` for
 /// the settings window, where `unknown` and `offline` are a failed search and `blocked` is without the calendar and the login item.
 struct Snapshot {
     private let path: String
@@ -53,7 +53,7 @@ struct Snapshot {
         settings.isSaving = flags.contains("saver")
         guard !flags.contains("empty") else { return settings }
         settings.town = Town(name: "Berlin", country: "Germany", latitude: 52.52, longitude: 13.41)
-        settings.weather = Weather(temperature: 3, code: code, isDay: isDay)
+        settings.weather = Weather(temperature: flags.contains("snow") || flags.contains("frozen") ? -4 : 3, code: code, isDay: isDay)
         return settings
     }
 
@@ -79,6 +79,16 @@ struct Snapshot {
             scene.click(x: width * 0.3, y: height * 0.95)
             scene.kickBall()
             run(4)
+        }
+        if flags.contains("snowman") || flags.contains("headless") {
+            // Three clicks left of the ball, then one on the ball, which flies to the head.
+            let x = Double(scene.width) * 0.6 - 45, level = scene.waterline(x)
+            for height in [2.0, 8, 19] { scene.click(x: x, y: level - height) }
+            run(70)
+            if flags.contains("headless") {
+                scene.kickBall(fromX: Double(scene.width))
+                run(10)
+            }
         }
     }
 
