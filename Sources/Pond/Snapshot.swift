@@ -4,7 +4,8 @@ import SwiftUI
 /// Draws the wallpaper into a picture without opening a window, with sample data:
 /// `Pond --snapshot out.png [snow|rain|clear|cloudy] [frozen] [dawn|night] [gray|strong] [hungry] [sleeping] [feeding] [petting] [playing]
 /// [snowman|headless] [saver] [empty] [laptop]`, where `snow` freezes the pond too and a snowman needs one of the two, or `Pond --snapshot out.png settings [dark|light] [more] [empty] [searching|unknown|offline] [blocked]` for
-/// the settings window, where `unknown` and `offline` are a failed search and `blocked` is without the calendar and the login item.
+/// the settings window, where `unknown` and `offline` are a failed search and `blocked` is without the calendar and the login item, or
+/// `Pond --snapshot out.png lockscreen [frozen] [night] [laptop]` for the still picture that becomes the system wallpaper.
 struct Snapshot {
     private let path: String
     private let flags: Set<String>
@@ -18,6 +19,11 @@ struct Snapshot {
     func write() {
         if flags.contains("settings") { return writeSettings() }
         let screen = flags.contains("laptop") ? (width: 1470, height: 956) : (width: 2560, height: 1440)
+        if flags.contains("lockscreen") {
+            let look = SystemWallpaper.Look(isLight: !flags.contains("night"), isFrozen: flags.contains("frozen"))
+            if let still = SystemWallpaper.still(look, width: screen.width, height: screen.height, scale: 1) { save(NSBitmapImageRep(cgImage: still)) }
+            return
+        }
         let settings = sampleSettings(), now = Date.now, isEmpty = flags.contains("empty")
         let pixel = settings.pixelSize.rawValue, inset = 80 / pixel
         let scene = PondScene(width: screen.width / pixel, height: screen.height / pixel, leftEdge: inset)

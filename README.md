@@ -28,7 +28,7 @@ pond
 
 Homebrew builds Pond on your Mac, and `pond` starts it. There is no app to download, because Pond is not signed with a paid Apple developer certificate and macOS would block it.
 
-**Before you start it:** while Pond runs, it replaces your wallpaper with a plain light or dark picture, because macOS tints the menu bar to match the wallpaper. **Quit Pond** in the duck menu puts your picture back on the spaces that are showing. On other spaces you have to set it again by hand. Pond remembers one picture per display, so if your spaces have different ones, you get the one it replaced last.
+**Before you start it:** while Pond runs, it replaces your wallpaper with a still picture of the pond, because macOS tints the menu bar to match the wallpaper and shows it on the lock screen. **Quit Pond** in the duck menu puts your picture back on the spaces that are showing. On other spaces you have to set it again by hand. Pond remembers one picture per display, so if your spaces have different ones, you get the one it replaced last.
 
 ### Screen saver
 
@@ -73,7 +73,7 @@ If you built it yourself, delete `~/Applications/Pond.app` instead of the first 
 These stay until you delete them:
 
 - `~/Library/Preferences/com.benklingeler.pond.plist`: your settings, town and ducks, and where your earlier wallpapers are
-- `~/Library/Application Support/Pond`: the plain pictures
+- `~/Library/Application Support/Pond`: the still pictures
 - `~/Library/Caches/com.benklingeler.pond` and `~/Library/HTTPStorages/com.benklingeler.pond`: what macOS keeps from the weather requests
 
 ## A day on the pond

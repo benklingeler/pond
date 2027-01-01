@@ -55,7 +55,7 @@ Tag, release and saved settings stay.
 
 | Sign | Likely cause | What to do |
 | --- | --- | --- |
-| The desktop shows a plain gray or black picture | Pond ended without **Quit Pond**, or this space was not showing when it quit | Set your wallpaper again in System Settings |
+| The desktop shows a pond that does not move, or up to 0.4.0 a plain gray or black picture | Pond ended without **Quit Pond**, or this space was not showing when it quit | Set your wallpaper again in System Settings |
 | The pond stands still | The battery saver is on, or **Pause** is chosen | Click on the battery in the pond. If **Pause** has a check mark in the duck menu, choose it again |
 | No weather | No town is set, or Open-Meteo did not answer. Pond asks again after 5 minutes | Set the town in **Settings…** |
 | The next meeting is missing after an upgrade | The app was built again without a certificate, so macOS forgot the permission for the calendar | Allow it again in **Settings…** |

@@ -18,7 +18,7 @@ An animated pixel wallpaper with a menu bar item, and a screen saver, for macOS.
 ## Structure
 
 - `Sources/Pond/Shared`: everything that the app and the screen saver share. `PondScene.swift` holds the pond, `Tones.swift` its colors, `SkyLight.swift` sun and moon, `Settings.swift` what is saved.
-- `Sources/Pond`: only the app. `App.swift` has timers, clicks and weather, `Wallpaper.swift` the window below the icons, `SystemWallpaper.swift` the plain picture behind it, `SettingsWindow.swift` the window for what `Settings.swift` saves.
+- `Sources/Pond`: only the app. `App.swift` has timers, clicks and weather, `Wallpaper.swift` the window below the icons, `SystemWallpaper.swift` the still picture behind it, which the lock screen shows, `SettingsWindow.swift` the window for what `Settings.swift` saves.
 - `Sources/PondSaver`: the screen saver. `scripts/build-saver.sh` calls the compiler for it, because the package manager can't make such a bundle.
 - `demo`: draws pictures with the code in `Sources/Pond/Shared`. `SpeedRun.swift` is the day in 30 seconds, `Stills.swift` the sheets, `Brand.swift` icon and banner. [BRAND.md](BRAND.md) has the rules.
 - `Tests/smoke.swift`: the smoke test.
@@ -34,7 +34,7 @@ An animated pixel wallpaper with a menu bar item, and a screen saver, for macOS.
 
 ## Traps
 
-- Starting the app replaces the system wallpaper of the Mac. Tests must not do it, and `pkill Pond` leaves the plain picture behind. Only **Quit Pond** puts the old one back.
+- Starting the app replaces the system wallpaper of the Mac. Tests must not do it, and `pkill Pond` leaves the still picture behind. Only **Quit Pond** puts the old one back.
 - `scripts/install.sh` replaces the Pond that is running on this Mac.
 - macOS runs screen savers as arm64e, so the bundle needs both arm64 and arm64e.
 - The screen saver lives in a sandbox and reads the settings of the app from its file. It writes nothing.

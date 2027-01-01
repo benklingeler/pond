@@ -29,6 +29,8 @@ final class App: NSObject, NSApplicationDelegate {
     private var isClearingMenuBar = false
     /// Whether the system wallpaper is the light one now.
     private var isLight = false
+    /// Whether the system wallpaper shows ice now.
+    private var isFrozen = false
 
     // MARK: Start
 
@@ -90,18 +92,20 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func coverSystemWallpaper() {
         let screens = pondScreens
-        SystemWallpaper.cover(screens, isLight: isLight)
+        SystemWallpaper.cover(
+            screens,
+            look: .init(isLight: isLight, isFrozen: isFrozen, tint: settings.tint, pixelSize: settings.pixelSize, duckCount: settings.duckCount))
         SystemWallpaper.uncover(NSScreen.screens.filter { !screens.contains($0) })
     }
 
     private func buildWallpapers() {
         isLight = settings.light(now: .now).isLight
-        coverSystemWallpaper()
         wallpapers.forEach { $0.close() }
         wallpapers = pondScreens.map { Wallpaper(screen: $0, pixel: CGFloat(settings.pixelSize.rawValue)) }
         wallpapers.forEach { $0.scene.fillPond(with: cares) }
         if settings.isSaving { wallpapers.forEach { $0.scene.sleepAll() } }
         refresh()
+        coverSystemWallpaper()
         wallpapers.forEach { $0.drawPond() }
         clearMenuBar()
     }
@@ -236,11 +240,11 @@ final class App: NSObject, NSApplicationDelegate {
             if frameTimer == nil { wallpaper.drawPond() }
         }
         updatePanels()
-        if settings.light(now: .now).isLight != isLight {
-            isLight.toggle()
-            coverSystemWallpaper()
-            clearMenuBar()
-        }
+        let wasLight = isLight, wasFrozen = isFrozen
+        isLight = settings.light(now: .now).isLight
+        isFrozen = wallpapers.first?.scene.isFrozen ?? false
+        if isLight != wasLight || isFrozen != wasFrozen { coverSystemWallpaper() }
+        if isLight != wasLight { clearMenuBar() }
     }
 
     private func updatePanels() {
@@ -305,6 +309,7 @@ final class App: NSObject, NSApplicationDelegate {
         default: break
         }
         refresh()
+        if ["tint", "duckCount"].contains(key) { coverSystemWallpaper() }
         if ["hidden", "skyWeather"].contains(key) { Task { await refreshWeather() } }
     }
 
