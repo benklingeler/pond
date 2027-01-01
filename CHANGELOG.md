@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2027-01-01)
+
+### New
+
+- Freeze the pond and build a snowman
+
 ## 0.3.0 (2026-12-30)
 
 ### New
