@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (2027-01-02)
+
+### New
+
+- Move the pond at 30 frames per second
+
 ## 0.4.1 (2027-01-01)
 
 ### Fixed
