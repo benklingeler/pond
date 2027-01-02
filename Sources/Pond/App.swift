@@ -134,7 +134,7 @@ final class App: NSObject, NSApplicationDelegate {
     private func updateMotion() {
         if isMoving, frameTimer == nil {
             let timer = Timer(timeInterval: 1 / PondScene.framesPerSecond, target: self, selector: #selector(nextFrame), userInfo: nil, repeats: true)
-            timer.tolerance = 0.03
+            timer.tolerance = 0.003
             RunLoop.main.add(timer, forMode: .common)
             frameTimer = timer
         } else if !isMoving, let timer = frameTimer {

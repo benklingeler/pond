@@ -7,7 +7,7 @@ final class PondScene {
     }
 
     /// How often `step` is called while the pond moves.
-    static let framesPerSecond = 8.0
+    static let framesPerSecond = 30.0
     private static let maxCrumbs = 8
     private static let maxParticles = 90
 
@@ -285,6 +285,9 @@ final class PondScene {
         stepDucks(dt)
     }
 
+    /// Lets this much time pass at once, for pictures.
+    func run(seconds: Double) { for _ in 0..<Int(seconds * Self.framesPerSecond) { step(1 / Self.framesPerSecond) } }
+
     private func stepBall(_ dt: Double) {
         guard let x = ball?.x else { return }
         // In the water it sinks in a little, on the ice it does not.
@@ -308,8 +311,8 @@ final class PondScene {
 
     private func stepHover(_ dt: Double) {
         ripple.strength = max(0, ripple.strength - dt / 1.6)
-        if let hover, let lastHover, abs(hover.x - lastHover.x) > 1, abs(hover.y - surface(frontWave, hover.x)) < 9 {
-            ripple = (hover.x, max(ripple.strength, min(1, 0.3 + abs(hover.x - lastHover.x) / 30)))
+        if let hover, let lastHover, case let speed = abs(hover.x - lastHover.x) / dt, speed > 8, abs(hover.y - surface(frontWave, hover.x)) < 9 {
+            ripple = (hover.x, max(ripple.strength, min(1, 0.3 + speed / 240)))
         }
         lastHover = hover
         if let hover, abs(hover.x - frog.x) < 45, abs(hover.y - frog.y) < 45 { frog.look(toX: hover.x) }

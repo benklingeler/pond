@@ -15,16 +15,18 @@ struct Particle {
     /// `floor` is the water surface at the particle.
     mutating func step(_ dt: Double, floor: Double) {
         life -= dt
+        // A random walk grows with the root of the time, so this keeps it equally wide at every frame rate.
+        let wobble = (8 * dt).squareRoot()
         switch kind {
         case .drop:
             vy += 90 * dt
             if vy > 0, y > floor { life = 0 }
         case .bubble:
-            vx = .random(in: -4...4)
+            vx = .random(in: -4...4) / wobble
             if y < floor + 1 { life = 0 }
         case .insect:
-            vx = min(max(vx + .random(in: -9...9), -16), 16)
-            vy = min(max(vy + .random(in: -7...7), -9), 6)
+            vx = min(max(vx + .random(in: -9...9) * wobble, -16), 16)
+            vy = min(max(vy + .random(in: -7...7) * wobble, -9), 6)
             if y > floor - 8 { vy = -6 }
         case .streak: break
         }

@@ -30,7 +30,7 @@ final class Stage {
         scene.apply(settings, now: now)
     }
 
-    func run(seconds: Double) { for _ in 0..<Int(seconds * PondScene.framesPerSecond) { scene.step(1 / PondScene.framesPerSecond) } }
+    func run(seconds: Double) { scene.run(seconds: seconds) }
 
     func draw(scale: Int, showsPanel: Bool = true) -> CGImage {
         let context = bitmap(scene.width * scale, scene.height * scale)

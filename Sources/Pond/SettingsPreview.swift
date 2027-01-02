@@ -45,7 +45,7 @@ final class PreviewPond: NSView {
             guard let self else { return timer.invalidate() }
             MainActor.assumeIsolated { self.nextFrame() }
         }
-        timer.tolerance = 0.03
+        timer.tolerance = 0.003
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -68,7 +68,7 @@ final class PreviewPond: NSView {
         if scene.ducks.count != settings.duckCount {
             scene.fillPond(with: settings.ducks(from: []))
             // They start anywhere, so they get a moment to swim apart.
-            for _ in 0..<40 { scene.step(1 / PondScene.framesPerSecond) }
+            scene.run(seconds: 5)
             wasSaving = false
         }
         if settings.isSaving != wasSaving {

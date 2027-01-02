@@ -64,17 +64,16 @@ struct Snapshot {
     }
 
     private func act(on scene: PondScene) {
-        func run(_ steps: Int) { for _ in 0..<steps { scene.step(1 / PondScene.framesPerSecond) } }
         // Hungry ducks ask for bread only now and then, so that picture needs more time.
-        run(flags.contains("hungry") ? 100 : 40)
+        scene.run(seconds: flags.contains("hungry") ? 12.5 : 5)
         if flags.contains("sleeping") || flags.contains("saver") { scene.sleepAll() }
         if flags.contains("feeding") {
             scene.feedAll()
-            run(14)
+            scene.run(seconds: 1.75)
         }
         if flags.contains("petting") {
             for duck in scene.ducks { duck.pet(at: scene.time) }
-            run(3)
+            scene.run(seconds: 0.4)
         }
         if flags.contains("playing") {
             // One click each on the open sky, the reeds, a pad next to the frog and the deep water.
@@ -84,16 +83,16 @@ struct Snapshot {
             scene.click(x: width * 0.75 + 28, y: scene.waterline(width * 0.75 + 28) - 1)
             scene.click(x: width * 0.3, y: height * 0.95)
             scene.kickBall()
-            run(4)
+            scene.run(seconds: 0.5)
         }
         if flags.contains("snowman") || flags.contains("headless") {
             // Three clicks left of the ball, then one on the ball, which flies to the head.
             let x = Double(scene.width) * 0.6 - 45, level = scene.waterline(x)
             for height in [2.0, 8, 19] { scene.click(x: x, y: level - height) }
-            run(70)
+            scene.run(seconds: 8.75)
             if flags.contains("headless") {
                 scene.kickBall(fromX: Double(scene.width))
-                run(10)
+                scene.run(seconds: 1.25)
             }
         }
     }

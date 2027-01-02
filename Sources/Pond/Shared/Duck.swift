@@ -147,7 +147,7 @@ final class Duck {
             if abs(distance) <= 9 {
                 mode = .idle
                 modeEnds = time + 1
-                care.affection = min(1, care.affection + 0.004)
+                care.affection = min(1, care.affection + 0.032 * dt)
                 return .reachedToy
             }
             mode = .swimming
